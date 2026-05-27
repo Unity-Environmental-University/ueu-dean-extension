@@ -1,14 +1,43 @@
 /**
- * case-student-resolution.ts — all paths to resolve a Canvas student ID.
+ * case-student-resolution.ts — resolve a Canvas student ID for a case.
  *
- * Pipeline: account → enrollment → contact → email search.
- * Each function takes injected deps and returns whether resolution is complete.
+ * Identity policy: the student is resolved STRICTLY from a declared Canvas
+ * User ID, obtained one of three ways:
+ *   - SF Account.Canvas_User_ID__pc
+ *   - Canvas enrollment.user_id  (id from Canvas itself)
+ *   - SF Contact.Canvas_User_ID__c
+ * All three are id↔id facts that cannot collide.
+ *
+ * There is deliberately NO email/name search. Canvas search_users matches
+ * name tokens, so an email lookup can return a different person who shares a
+ * name — a wrong-student bug, which in an academic-integrity case is a FERPA
+ * incident. If no declared Canvas ID is found, we fail LOUD: studentError is
+ * set and the case shows no Canvas identity. The COP name, if known, is kept
+ * as a display label only — it never stands in for a resolved identity.
+ *
+ * Each resolver takes injected deps and returns `true` when resolution is
+ * settled (found, or terminal error). `false` means "try the next identifier".
  */
 
 import { CANVAS_URL, isCanvasAuthError } from "../constants"
-import { createDiagLog, type DiagLog } from "./resolve"
-import { findExactEmailMatch } from "./case-helpers"
+import { createDiagLog } from "./resolve"
 import type { LoadCaseDeps, CanvasState } from "./case-types"
+
+/** The single failure path: no declared Canvas ID anywhere. Fail loud. */
+function finalizeUnresolved(deps: LoadCaseDeps, detail: string): true {
+  deps.onUpdate({
+    loadingStudent: false,
+    studentError: "No declared Canvas User ID — student identity could not be confirmed",
+    diagnostics: [{ type: "student-unresolved", detail }],
+  })
+  return true
+}
+
+/** Auth failures are terminal too, but distinct from "no ID". */
+function finalizeAuthError(deps: LoadCaseDeps): true {
+  deps.onUpdate({ loadingStudent: false, studentError: "canvas-session-required" })
+  return true
+}
 
 export async function resolveFromAccount(
   accountId: string,
@@ -39,12 +68,23 @@ export async function resolveFromAccount(
   return canvas
 }
 
+/**
+ * Resolver outcome — one explicit, visible channel back to the orchestrator.
+ *  - resolved:  a declared Canvas User ID was found
+ *  - empty:     the source had no Canvas ID; the orchestrator may check another source
+ *  - auth:      Canvas session is missing — terminal, stop
+ * No resolver communicates a result by side-effect through state.
+ */
+type ResolveResult =
+  | { kind: "resolved"; studentId: string; studentName: string | null; lastActivityAt?: string | null }
+  | { kind: "empty" }
+  | { kind: "auth" }
+
 export async function resolveStudentFromEnrollment(
   enrollmentId: string,
-  fallbackEmail: string | null,
   canvas: CanvasState,
   deps: LoadCaseDeps,
-): Promise<boolean> {
+): Promise<ResolveResult> {
   const courseId = canvas.courseId
   try {
     const enrollmentUrl = `${CANVAS_URL}/courses/${courseId}/enrollments/${enrollmentId}`
@@ -55,129 +95,39 @@ export async function resolveStudentFromEnrollment(
     deps.onUpdate({ diagnostics: [{ type: "enrollment-lookup", detail: `found ${enrollments.length} result(s) for enrollment ${enrollmentId} in course ${courseId}` }] })
     const enrollment = enrollments[0]
     if (enrollment) {
-      deps.onUpdate({
-        canvas: { ...canvas, studentId: String(enrollment.user_id), studentName: enrollment.user?.name ?? null, lastActivityAt: enrollment.last_activity_at ?? null },
-        loadingStudent: false,
-      })
-      return true
+      return {
+        kind: "resolved",
+        studentId: String(enrollment.user_id),
+        studentName: enrollment.user?.name ?? null,
+        lastActivityAt: enrollment.last_activity_at ?? null,
+      }
     }
-    deps.onUpdate({ diagnostics: [{ type: "enrollment-lookup", detail: "enrollment found but empty — falling back" }] })
+    deps.onUpdate({ diagnostics: [{ type: "enrollment-lookup", detail: "enrollment found but empty — checking other sources" }] })
+    return { kind: "empty" }
   } catch (e) {
     deps.onUpdate({ diagnostics: [{ type: "enrollment-lookup", detail: `failed: ${e}` }] })
-    if (isCanvasAuthError(e)) {
-      deps.onUpdate({ loadingStudent: false, studentError: "canvas-session-required" })
-      return true
-    }
-    if (fallbackEmail) {
-      return lookupCanvasStudentByEmail(fallbackEmail, canvas, deps)
-    }
-    deps.onUpdate({ loadingStudent: false, studentError: "Could not resolve student from Canvas enrollment" })
-    return true
+    return isCanvasAuthError(e) ? { kind: "auth" } : { kind: "empty" }
   }
-  return false
 }
 
 export async function resolveStudentFromContact(
   contactId: string,
-  fallbackEmail: string | null,
-  canvas: CanvasState,
   deps: LoadCaseDeps,
-): Promise<boolean> {
+): Promise<ResolveResult> {
   const log = createDiagLog()
   try {
     const contact = await deps.getRecord<Record<string, unknown>>("Contact", contactId)
     const canvasUserId = log.pick(contact, "Canvas_User_ID__c", "CanvasUserId__c", "Canvas_ID__c")
-    if (canvasUserId) {
-      deps.onUpdate({
-        canvas: { ...canvas, studentId: canvasUserId, studentName: log.pick(contact, "Name") ?? null },
-        diagnostics: log,
-        loadingStudent: false,
-      })
-      deps.observeFields("Contact", log)
-      return true
-    }
-    const email = log.pick(contact, "Email") ?? fallbackEmail
     deps.onUpdate({ diagnostics: log })
     deps.observeFields("Contact", log)
-    if (email) return lookupCanvasStudentByEmail(email, canvas, deps)
-    deps.onUpdate({ loadingStudent: false, studentError: "No email on contact record" })
-    return true
+    if (canvasUserId) {
+      return { kind: "resolved", studentId: canvasUserId, studentName: log.pick(contact, "Name") ?? null }
+    }
+    return { kind: "empty" }
   } catch (e) {
     deps.onUpdate({ diagnostics: [{ type: "contact-lookup", detail: `Contact ${contactId} fetch failed: ${e}` }] })
-    if (fallbackEmail) {
-      deps.onUpdate({ diagnostics: [{ type: "contact-lookup", detail: `falling back to case email ${fallbackEmail}` }] })
-      return lookupCanvasStudentByEmail(fallbackEmail, canvas, deps)
-    }
-    deps.onUpdate({ loadingStudent: false, studentError: "Could not look up student" })
-    return true
+    return { kind: "empty" }
   }
-}
-
-export async function lookupCanvasStudentByEmail(
-  email: string,
-  canvas: CanvasState,
-  deps: LoadCaseDeps,
-): Promise<boolean> {
-  const courseId = canvas.courseId
-  if (courseId) {
-    try {
-      const users = await deps.canvasFetch<Array<{ id: number; name: string; email?: string; login_id?: string }>>(
-        `/api/v1/courses/${courseId}/search_users?search_term=${encodeURIComponent(email)}&include[]=email&include[]=login_id&per_page=5`
-      )
-      const match = findExactEmailMatch(users, email)
-      if (match) {
-        deps.onUpdate({
-          canvas: { ...canvas, studentId: String(match.id), studentName: match.name },
-          loadingStudent: false,
-          diagnostics: [{ type: "student-email-lookup", detail: `course-scoped: exact match ${match.id} (of ${users.length} results)` }],
-        })
-        return true
-      }
-      if (users.length === 1) {
-        // Previously we returned users[0] here. That was the silent "wrong student" bug —
-        // Canvas search_users matches name tokens, so a single-hit with a different email
-        // was accepted as "close enough". We now refuse it and let email → global search run.
-        const u = users[0]
-        deps.onUpdate({ diagnostics: [{ type: "student-email-lookup", detail: `course-scoped: single result id=${u.id} email=${u.email ?? "?"} login=${u.login_id ?? "?"} did NOT match ${email} — rejecting loose match` }] })
-      } else {
-        deps.onUpdate({ diagnostics: [{ type: "student-email-lookup", detail: `course-scoped: ${users.length} result(s), no exact match` }] })
-      }
-    } catch (e) {
-      if (isCanvasAuthError(e)) {
-        deps.onUpdate({ loadingStudent: false, studentError: "canvas-session-required" })
-        return true
-      }
-      deps.onUpdate({ diagnostics: [{ type: "student-email-lookup", detail: `course-scoped failed: ${e}` }] })
-    }
-  }
-
-  try {
-    const users = await deps.canvasFetch<Array<{ id: number; name: string; email?: string; login_id?: string }>>(
-      `/api/v1/users?search_term=${encodeURIComponent(email)}&include[]=email&include[]=login_id&per_page=5`
-    )
-    const match = findExactEmailMatch(users, email)
-    if (match) {
-      deps.onUpdate({
-        canvas: { ...canvas, studentId: String(match.id), studentName: match.name },
-        loadingStudent: false,
-        diagnostics: [{ type: "student-email-lookup", detail: `global: exact match ${match.id} (of ${users.length} results)` }],
-      })
-      return true
-    }
-    if (users.length === 1) {
-      const u = users[0]
-      deps.onUpdate({ diagnostics: [{ type: "student-email-lookup", detail: `global: single result id=${u.id} email=${u.email ?? "?"} login=${u.login_id ?? "?"} did NOT match ${email} — rejecting loose match` }] })
-    }
-  } catch (e) {
-    if (isCanvasAuthError(e)) {
-      deps.onUpdate({ loadingStudent: false, studentError: "canvas-session-required" })
-      return true
-    }
-    deps.onUpdate({ diagnostics: [{ type: "student-email-lookup", detail: `global failed: ${e}` }] })
-  }
-
-  deps.onUpdate({ loadingStudent: false, studentError: "Student not found in Canvas" })
-  return true
 }
 
 export async function resolveStudent(opts: {
@@ -185,12 +135,12 @@ export async function resolveStudent(opts: {
   accountId?: string | null
   contactId?: string | null
   enrollmentId?: string | null
-  email?: string | null
   canvas: CanvasState
 }, deps: LoadCaseDeps): Promise<void> {
   let canvas = opts.canvas
   deps.onUpdate({ loadingStudent: true, studentError: null })
 
+  // preferredName is a display label only — it never resolves identity.
   if (opts.preferredName) {
     canvas = { ...canvas, studentName: opts.preferredName }
     deps.onUpdate({ canvas, diagnostics: [{ type: "student-lookup-path", detail: `cop-name:${opts.preferredName}` }] })
@@ -201,26 +151,34 @@ export async function resolveStudent(opts: {
     if (canvas.studentId) { deps.onUpdate({ loadingStudent: false }); return }
   }
 
+  // Apply a resolver's outcome to the local canvas and commit it. Returns true
+  // when resolution is settled (resolved, or terminal auth error).
+  const apply = (r: ResolveResult): boolean => {
+    if (r.kind === "auth") { finalizeAuthError(deps); return true }
+    if (r.kind === "resolved") {
+      canvas = {
+        ...canvas,
+        studentId: r.studentId,
+        studentName: r.studentName ?? canvas.studentName,
+        ...(r.lastActivityAt !== undefined ? { lastActivityAt: r.lastActivityAt } : {}),
+      }
+      deps.onUpdate({ canvas, loadingStudent: false })
+      return true
+    }
+    return false // empty — caller may check another source
+  }
+
   if (!canvas.studentId && opts.enrollmentId) {
     deps.onUpdate({ diagnostics: [{ type: "student-lookup-path", detail: `enrollment:${opts.enrollmentId}` }] })
-    const done = await resolveStudentFromEnrollment(opts.enrollmentId, opts.email ?? null, canvas, deps)
-    if (done) return
+    if (apply(await resolveStudentFromEnrollment(opts.enrollmentId, canvas, deps))) return
   }
 
   if (!canvas.studentId && opts.contactId) {
     deps.onUpdate({ diagnostics: [{ type: "student-lookup-path", detail: `contact:${opts.contactId}` }] })
-    const done = await resolveStudentFromContact(opts.contactId, opts.email ?? null, canvas, deps)
-    if (done) return
+    if (apply(await resolveStudentFromContact(opts.contactId, deps))) return
   }
 
-  if (!canvas.studentId && opts.email) {
-    deps.onUpdate({ diagnostics: [{ type: "student-lookup-path", detail: `email:${opts.email}` }] })
-    await lookupCanvasStudentByEmail(opts.email, canvas, deps)
-    return
-  }
-
-  if (!canvas.studentId && !opts.preferredName) {
-    deps.onUpdate({ studentError: "No student identifier available", diagnostics: [{ type: "student-lookup-path", detail: "no identifier available" }] })
-  }
-  deps.onUpdate({ loadingStudent: false })
+  // No declared Canvas ID anywhere — fail loud. The algedonic channel stays
+  // clean: an unresolvable student raises an alarm, never a quiet wrong guess.
+  finalizeUnresolved(deps, "no declared Canvas User ID on account, enrollment, or contact")
 }

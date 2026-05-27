@@ -5,7 +5,6 @@ import {
   resolveFromAccount,
   resolveStudentFromEnrollment,
   resolveStudentFromContact,
-  lookupCanvasStudentByEmail,
   resolveStudent,
 } from "./case-student-resolution"
 import { makeTestCaseDeps } from "../test-utils"
@@ -28,13 +27,10 @@ describe("resolveFromAccount", () => {
     await fc.assert(fc.asyncProperty(
       fc.stringMatching(/^[0-9]{1,10}$/),
       async (canvasId) => {
-        const { deps, patches } = makeTestCaseDeps({
+        const { deps } = makeTestCaseDeps({
           records: { Account: { Canvas_User_ID__pc: canvasId, Name: "Test" } },
         })
-        const canvas = baseCanvas()
-
-        const result = await resolveFromAccount("001TEST", canvas, deps)
-
+        const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
         expect(result?.studentId).toBe(canvasId)
       }
     ), { numRuns: 20 })
@@ -47,34 +43,22 @@ describe("resolveFromAccount", () => {
         const { deps } = makeTestCaseDeps({
           records: { Account: { Canvas_User_ID__pc: "123", Gender_Identity__c: pronouns } },
         })
-        const canvas = baseCanvas()
-
-        const result = await resolveFromAccount("001TEST", canvas, deps)
-
+        const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
         expect(result?.studentPronouns).toBe(pronouns)
       }
     ), { numRuns: 5 })
   })
 
   it("account without Canvas ID returns canvas unchanged", async () => {
-    const { deps } = makeTestCaseDeps({
-      records: { Account: { Name: "No Canvas" } },
-    })
-    const canvas = baseCanvas()
-
-    const result = await resolveFromAccount("001TEST", canvas, deps)
-
+    const { deps } = makeTestCaseDeps({ records: { Account: { Name: "No Canvas" } } })
+    const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
     expect(result?.studentId).toBeNull()
   })
 
-  it("account fetch error returns canvas unchanged", async () => {
+  it("account fetch error returns canvas unchanged, does not throw", async () => {
     const { deps } = makeTestCaseDeps()
     deps.getRecord = async () => { throw new Error("network error") }
-    const canvas = baseCanvas()
-
-    const result = await resolveFromAccount("001TEST", canvas, deps)
-
-    // Should return canvas, not throw
+    const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
     expect(result).toBeDefined()
   })
 })
@@ -82,302 +66,162 @@ describe("resolveFromAccount", () => {
 // ── resolveStudentFromEnrollment ─────────────────────────────────────────────
 
 describe("resolveStudentFromEnrollment", () => {
-  it("enrollment found → resolved true with student data", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [
-        [{ id: 1, user_id: 42, user: { name: "Student A" } }],
-      ],
-    })
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromEnrollment("ENR001", null, canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId)
-    expect(canvasPatch?.canvas?.studentId).toBe("42")
-    expect(canvasPatch?.canvas?.studentName).toBe("Student A")
-  })
-
-  it("empty enrollment result → returns false (falls through)", async () => {
+  it("enrollment found → kind:resolved with student data", async () => {
     const { deps } = makeTestCaseDeps({
-      canvasResults: [[]],  // empty enrollment result
+      canvasResults: [[{ id: 1, user_id: 42, user: { name: "Student A" } }]],
     })
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromEnrollment("ENR001", null, canvas, deps)
-
-    expect(done).toBe(false)
+    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    expect(r).toMatchObject({ kind: "resolved", studentId: "42", studentName: "Student A" })
   })
 
-  it("Canvas 401 → sets canvas-session-required error", async () => {
-    const { deps, patches } = makeTestCaseDeps()
+  it("empty enrollment result → kind:empty (no fallback, caller checks other sources)", async () => {
+    const { deps } = makeTestCaseDeps({ canvasResults: [[]] })
+    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    expect(r).toEqual({ kind: "empty" })
+  })
+
+  it("Canvas 401 → kind:auth", async () => {
+    const { deps } = makeTestCaseDeps()
     deps.canvasFetch = async () => { throw new Error("Canvas API 401: Unauthorized") }
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromEnrollment("ENR001", null, canvas, deps)
-
-    expect(done).toBe(true)
-    const errorPatch = patches.find(p => p.studentError === "canvas-session-required")
-    expect(errorPatch).toBeDefined()
+    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    expect(r).toEqual({ kind: "auth" })
   })
 
-  it("non-401 error with fallback email → tries email lookup", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      // First canvasFetch (enrollment) throws, second (email search) returns match
-      canvasResults: [
-        new Error("Canvas API 500: Server Error"),
-        [{ id: 99, name: "Found By Email", email: "test@unity.edu", login_id: "test@unity.edu" }],
-      ],
-    })
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromEnrollment("ENR001", "test@unity.edu", canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "99")
-    expect(canvasPatch).toBeDefined()
+  it("non-401 error → kind:empty (no email fallback)", async () => {
+    const { deps } = makeTestCaseDeps()
+    deps.canvasFetch = async () => { throw new Error("Canvas API 500: Server Error") }
+    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    expect(r).toEqual({ kind: "empty" })
   })
 })
 
 // ── resolveStudentFromContact ────────────────────────────────────────────────
 
 describe("resolveStudentFromContact", () => {
-  it("contact with Canvas_User_ID__c → resolved", async () => {
-    const { deps, patches } = makeTestCaseDeps({
+  it("contact with Canvas_User_ID__c → kind:resolved", async () => {
+    const { deps } = makeTestCaseDeps({
       records: { Contact: { Canvas_User_ID__c: "555", Name: "Contact Student" } },
     })
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromContact("003TEST", null, canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "555")
-    expect(canvasPatch).toBeDefined()
+    const r = await resolveStudentFromContact("003TEST", deps)
+    expect(r).toMatchObject({ kind: "resolved", studentId: "555", studentName: "Contact Student" })
   })
 
-  it("contact without Canvas ID but with email → tries email lookup", async () => {
-    const { deps, patches } = makeTestCaseDeps({
+  it("contact without Canvas ID → kind:empty (no email fallback, even if Email present)", async () => {
+    const { deps } = makeTestCaseDeps({
       records: { Contact: { Email: "student@unity.edu", Name: "No Canvas" } },
-      canvasResults: [
-        [{ id: 77, name: "Email Match", email: "student@unity.edu", login_id: "student@unity.edu" }],
-      ],
     })
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromContact("003TEST", null, canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "77")
-    expect(canvasPatch).toBeDefined()
+    const r = await resolveStudentFromContact("003TEST", deps)
+    expect(r).toEqual({ kind: "empty" })
   })
 
-  it("contact fetch error with fallback email → tries email lookup", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [
-        [{ id: 88, name: "Fallback", email: "fallback@unity.edu", login_id: "fallback@unity.edu" }],
-      ],
-    })
+  it("contact fetch error → kind:empty, does not throw", async () => {
+    const { deps } = makeTestCaseDeps()
     deps.getRecord = async () => { throw new Error("Contact not found") }
-    const canvas = baseCanvas()
-
-    const done = await resolveStudentFromContact("003TEST", "fallback@unity.edu", canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "88")
-    expect(canvasPatch).toBeDefined()
+    const r = await resolveStudentFromContact("003TEST", deps)
+    expect(r).toEqual({ kind: "empty" })
   })
 })
 
-// ── lookupCanvasStudentByEmail ───────────────────────────────────────────────
-
-describe("lookupCanvasStudentByEmail", () => {
-  it("prop: exact email match in course-scoped search → resolved", async () => {
-    await fc.assert(fc.asyncProperty(
-      fc.emailAddress(),
-      fc.nat({ max: 99999 }),
-      async (email, userId) => {
-        const { deps, patches } = makeTestCaseDeps({
-          canvasResults: [
-            [{ id: userId, name: "Found", email, login_id: email }],
-          ],
-        })
-        const canvas = baseCanvas()
-
-        const done = await lookupCanvasStudentByEmail(email, canvas, deps)
-
-        expect(done).toBe(true)
-        const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === String(userId))
-        expect(canvasPatch).toBeDefined()
-      }
-    ), { numRuns: 20 })
-  })
-
-  it("course-scoped miss, global match → resolved", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [
-        [],   // course-scoped: no results
-        [{ id: 33, name: "Global Match", email: "test@unity.edu", login_id: "test@unity.edu" }],  // global
-      ],
-    })
-    const canvas = baseCanvas()
-
-    const done = await lookupCanvasStudentByEmail("test@unity.edu", canvas, deps)
-
-    expect(done).toBe(true)
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "33")
-    expect(canvasPatch).toBeDefined()
-  })
-
-  it("both searches fail → sets student not found error", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [[], []],  // both empty
-    })
-    const canvas = baseCanvas()
-
-    const done = await lookupCanvasStudentByEmail("nobody@unity.edu", canvas, deps)
-
-    expect(done).toBe(true)
-    const errorPatch = patches.find(p => p.studentError === "Student not found in Canvas")
-    expect(errorPatch).toBeDefined()
-  })
-
-  it("Canvas 401 on course-scoped → sets canvas-session-required", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [
-        new Error("Canvas API 401: Unauthorized"),
-      ],
-    })
-    const canvas = baseCanvas()
-
-    const done = await lookupCanvasStudentByEmail("test@unity.edu", canvas, deps)
-
-    expect(done).toBe(true)
-    const errorPatch = patches.find(p => p.studentError === "canvas-session-required")
-    expect(errorPatch).toBeDefined()
-  })
-})
-
-// ── resolveStudent (full waterfall) ──────────────────────────────────────────
+// ── resolveStudent (orchestrator) ────────────────────────────────────────────
 
 describe("resolveStudent", () => {
   it("account has Canvas ID → resolves immediately, no further lookups", async () => {
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Canvas_User_ID__pc: "42", Name: "Quick Resolve" } },
     })
-    const canvas = baseCanvas()
-
     await resolveStudent({
-      accountId: "001TEST",
-      contactId: "003TEST",
-      enrollmentId: "ENR001",
-      email: "test@unity.edu",
-      canvas,
+      accountId: "001TEST", contactId: "003TEST", enrollmentId: "ENR001", canvas: baseCanvas(),
     }, deps)
 
-    // Should have resolved via account — loadingStudent should be false
     const lastLoading = patches.filter(p => "loadingStudent" in p).pop()
     expect(lastLoading?.loadingStudent).toBe(false)
-    // canvas should have studentId = "42"
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "42")
-    expect(canvasPatch).toBeDefined()
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "42")).toBeDefined()
   })
 
   it("account miss → enrollment resolves", async () => {
     const { deps, patches } = makeTestCaseDeps({
-      records: { Account: { Name: "No Canvas" } },  // no Canvas ID
-      canvasResults: [
-        [{ id: 1, user_id: 55, user: { name: "Enrollment Student" } }],
-      ],
+      records: { Account: { Name: "No Canvas" } },
+      canvasResults: [[{ id: 1, user_id: 55, user: { name: "Enrollment Student" } }]],
     })
-    const canvas = baseCanvas()
-
-    await resolveStudent({
-      accountId: "001TEST",
-      enrollmentId: "ENR001",
-      canvas,
-    }, deps)
-
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "55")
-    expect(canvasPatch).toBeDefined()
+    await resolveStudent({ accountId: "001TEST", enrollmentId: "ENR001", canvas: baseCanvas() }, deps)
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "55")).toBeDefined()
   })
 
-  it("no account, no enrollment, contact has Canvas ID → resolves via contact", async () => {
+  it("account miss, enrollment empty → contact resolves", async () => {
     const { deps, patches } = makeTestCaseDeps({
-      records: { Contact: { Canvas_User_ID__c: "77", Name: "Contact Student" } },
+      records: { Account: { Name: "No Canvas" }, Contact: { Canvas_User_ID__c: "77", Name: "Contact Student" } },
+      canvasResults: [[]],  // enrollment empty
     })
-    const canvas = baseCanvas()
-
     await resolveStudent({
-      contactId: "003TEST",
-      canvas,
+      accountId: "001TEST", enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas(),
     }, deps)
-
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "77")
-    expect(canvasPatch).toBeDefined()
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "77")).toBeDefined()
   })
 
-  it("no account, no enrollment, no contact → email search", async () => {
+  it("no declared Canvas ID anywhere → fails LOUD, never guesses", async () => {
     const { deps, patches } = makeTestCaseDeps({
-      canvasResults: [
-        [{ id: 99, name: "Email Found", email: "test@unity.edu", login_id: "test@unity.edu" }],
-      ],
+      records: { Account: { Name: "No Canvas" }, Contact: { Email: "x@unity.edu", Name: "No Canvas" } },
+      canvasResults: [[]],  // enrollment empty
     })
-    const canvas = baseCanvas()
-
     await resolveStudent({
-      email: "test@unity.edu",
-      canvas,
+      accountId: "001TEST", enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas(),
     }, deps)
 
-    const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.studentId === "99")
-    expect(canvasPatch).toBeDefined()
+    const errorPatch = patches.find(p =>
+      typeof p.studentError === "string" && p.studentError.includes("could not be confirmed"))
+    expect(errorPatch).toBeDefined()
+    // and crucially: no studentId was ever set
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId)).toBeUndefined()
   })
 
-  it("no identifiers at all → sets error, no throw", async () => {
+  it("Canvas 401 on enrollment → terminal auth error, stops (no contact attempt)", async () => {
+    const { deps, patches } = makeTestCaseDeps({
+      records: { Contact: { Canvas_User_ID__c: "999" } },  // would resolve if reached
+    })
+    deps.canvasFetch = async () => { throw new Error("Canvas API 401: Unauthorized") }
+    await resolveStudent({ enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas() }, deps)
+
+    expect(patches.find(p => p.studentError === "canvas-session-required")).toBeDefined()
+    // auth is terminal — contact (id 999) must NOT have been used
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "999")).toBeUndefined()
+  })
+
+  it("no identifiers at all → fails loud, no throw", async () => {
     const { deps, patches } = makeTestCaseDeps()
-    const canvas = baseCanvas()
+    await resolveStudent({ canvas: baseCanvas() }, deps)
 
-    await resolveStudent({ canvas }, deps)
-
-    const errorPatch = patches.find(p => p.studentError === "No student identifier available")
+    const errorPatch = patches.find(p =>
+      typeof p.studentError === "string" && p.studentError.includes("could not be confirmed"))
     expect(errorPatch).toBeDefined()
     const lastLoading = patches.filter(p => "loadingStudent" in p).pop()
     expect(lastLoading?.loadingStudent).toBe(false)
   })
 
-  it("preferredName from COP is used as studentName", async () => {
-    const { deps, patches } = makeTestCaseDeps({
-      records: { Account: { Canvas_User_ID__pc: "42" } },
-    })
-    const canvas = baseCanvas()
+  it("preferredName is kept as a display label only, never resolves identity", async () => {
+    // No declared Canvas ID — preferredName must NOT rescue resolution.
+    const { deps, patches } = makeTestCaseDeps({ records: { Account: { Name: "No Canvas" } } })
+    await resolveStudent({ preferredName: "Preferred Name", accountId: "001TEST", canvas: baseCanvas() }, deps)
 
-    await resolveStudent({
-      preferredName: "Preferred Name",
-      accountId: "001TEST",
-      canvas,
-    }, deps)
-
-    // The first canvas patch should have the preferred name
-    const namePatch = patches.find(p => "canvas" in p && p.canvas?.studentName === "Preferred Name")
-    expect(namePatch).toBeDefined()
+    // name shows up as a label...
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentName === "Preferred Name")).toBeDefined()
+    // ...but the case still fails loud, with no studentId
+    expect(patches.find(p =>
+      typeof p.studentError === "string" && p.studentError.includes("could not be confirmed"))).toBeDefined()
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId)).toBeUndefined()
   })
 
   it("prop: loadingStudent is always set true then false", async () => {
     await fc.assert(fc.asyncProperty(
-      fc.constantFrom("account", "enrollment", "contact", "email", "none"),
+      fc.constantFrom("account", "enrollment", "contact", "none"),
       async (path) => {
         const opts: Record<string, unknown> = {}
-        if (path === "account") {
-          opts.records = { Account: { Canvas_User_ID__pc: "1" } }
-        }
+        if (path === "account") opts.records = { Account: { Canvas_User_ID__pc: "1" } }
         const { deps, patches } = makeTestCaseDeps(opts as any)
-        const canvas = baseCanvas()
 
-        const studentOpts: Record<string, unknown> = { canvas }
+        const studentOpts: Record<string, unknown> = { canvas: baseCanvas() }
         if (path === "account") studentOpts.accountId = "001T"
         if (path === "enrollment") { studentOpts.enrollmentId = "ENR"; deps.canvasFetch = async () => [] }
         if (path === "contact") { studentOpts.contactId = "003T"; deps.getRecord = async () => ({}) }
-        if (path === "email") { studentOpts.email = "a@b.c"; deps.canvasFetch = async () => [] }
 
         await resolveStudent(studentOpts as any, deps)
 

@@ -72,7 +72,6 @@ export async function resolveCanvasAndStudent(opts: {
     accountId: opts.accountId,
     contactId: opts.contactId,
     enrollmentId: opts.enrollmentId,
-    email: opts.email,
     canvas,
   }, deps)
 
