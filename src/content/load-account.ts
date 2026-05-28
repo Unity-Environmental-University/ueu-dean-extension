@@ -1,6 +1,18 @@
 /**
  * Load Account — integration layer for the student/instructor Account page.
  *
+ * Telos: produce the data the Account view renders — the student's
+ *   Canvas identity, their courses grouped by term, term-level
+ *   activity. Advisors live on this page; everything they need to
+ *   answer "how is this student doing across all their work" comes
+ *   through here.
+ * Arete: dependencies are injected (getRecord, canvasFetch, isStale),
+ *   so the loader is pure async and trivially testable without a
+ *   real SF or Canvas session. The diagnostic log (DiagLog) is
+ *   returned to the caller, not buried inside — failures carry their
+ *   own forensic trail. No state side effects: result is an
+ *   AccountResult value, callers decide what to do with it.
+ *
  * Fetches Account from SF, extracts Canvas_User_ID__pc, fetches courses
  * from Canvas with term and score data, returns grouped view.
  *

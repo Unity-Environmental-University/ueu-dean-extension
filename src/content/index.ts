@@ -1,6 +1,15 @@
 /**
  * Content script — injected into Salesforce pages.
  *
+ * Telos: be the single entrypoint the manifest loads on every SF page;
+ *   bring up the navigation watcher (core.ts) and mount the overlay UI
+ *   once the DOM is ready. Everything else flows from here.
+ * Arete: tryMount is idempotent — multiple readiness signals can fire
+ *   it without producing duplicate UI. The retry-with-backoff exists
+ *   because SF may have already routed before our pushState intercept
+ *   was installed; if that race ever stops mattering, the retry loop
+ *   should go away rather than survive as dead code.
+ *
  * Watches URL for record page navigation, fetches data via SF API,
  * and mounts the overlay UI.
  */

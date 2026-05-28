@@ -1,6 +1,17 @@
 /**
  * Load open/recent cases for a student Account.
  *
+ * Telos: fetch the recent-cases list shown on a student's Account
+ *   page — bounded (15), sorted newest-first, with a clear error
+ *   channel when SOQL fails. The advisor-persona reading the Account
+ *   page needs this list to see "what's happened with this student
+ *   recently" without opening every case individually.
+ * Arete: failure returns a populated error string, not an empty list.
+ *   An empty `cases:[]` means "no cases exist for this student," not
+ *   "something broke" — those two outcomes must remain distinguishable
+ *   to the caller. (See the suppression test in
+ *   ~/repos/agent-frames/lings/hatchery-accounting.md.)
+ *
  * Uses the shared case query builder from case-helpers.ts.
  * Person Accounts in SF have both an Account ID and an implicit Contact ID.
  * Cases link via AccountId directly — no extra query needed.
