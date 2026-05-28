@@ -2,6 +2,28 @@
 
 ---
 
+## 2026-05-28 (v0.4.5-beta)
+
+### What's fixed
+
+- **Random "Invalid time value" error on Account pages.** A test that watches the Account page sometimes generated dates that couldn't be parsed, which showed up as a flaky failure in CI but also pointed at a real edge case in how dates were handled. Tightened the generator so only valid dates are produced.
+
+### What's improved (under the hood — you won't see these directly, but the next contributor will)
+
+- **Source code reorganized.** The `src/content/` directory grew to 25 files in one flat layout, which made it hard to tell what belonged together. Files are now grouped by concern: `case/` for case-page resolution (5 files), `loaders/` for view-shaped data producers (4 files), `sf/` for the Salesforce integration layer (4 files). `page-bridge.ts` moved to a sibling `src/page/` directory to make plain that it runs in the host page's context, not the extension's. No behavior changes — every file does what it did before, just from a clearer address.
+
+- **Files now declare their purpose.** Most files in `src/content/` carry a short header naming what the file is for ("Telos") and what excellence at being that file looks like ("Arete"). The pattern catches drift early — for example, `bridge.ts` is explicitly flagged as currently in violation of its own arete (its failure mode is invisible to callers), so the next person looking at it knows what would be valuable to fix.
+
+- **Stronger regression test for refactors.** Added a manifest-path safety net that verifies every runtime path string in `manifest.json` and `vite.config.ts` resolves to a real source file. Catches the silent class of bugs where moving a file forgets to update a build-config string. Caught one such bug during the reorg itself.
+
+- **Dead code removed.** `sfDomain.ts` (179 lines of an abandoned alternative to the field-resolution system, with zero callers) deleted. Recoverable from git history if needed for the cross-repo experiment it referenced.
+
+### Known limitation
+
+- **CourseOffering pages currently show "Roster mismatch: N students" for the full roster.** The strict-identity policy correctly refuses to join Canvas enrollments to SF Contacts when the Canvas User ID isn't where we look — but on this org's HEDA-prefixed schema, the SOQL relationship name is wrong, so it returns zero SF rows for every offering, and every Canvas student appears unmatched. The roster still renders (with grades and last-activity from Canvas), but clicking a student name won't open their SF record. Fix pending verified SF schema from the org admin. Until then, click into Canvas directly to see student records.
+
+---
+
 ## 2026-04-24 (v0.4.4-beta)
 
 ### What's fixed

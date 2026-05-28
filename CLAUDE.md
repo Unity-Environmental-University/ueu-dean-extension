@@ -7,23 +7,39 @@ Chrome MV3 extension for UEU deans, advisors, and staff. Lives on Salesforce pag
 ```
 src/
   background/index.ts       — Service worker. Proxies SF + Canvas API calls (cookie auth). Message router.
+  page/
+    page-bridge.ts          — Runs in the host page's JS context (NOT a content script); talks to bridge.ts via postMessage to read window globals (Lightning aura $A).
   content/
-    core.ts                 — Heart. URL polling, navigation dispatch, state ownership, clearAllPageState().
+    index.ts                — Manifest entrypoint. Mounts overlay + starts core.
+    core.ts                 — Heart. URL polling, navigation dispatch, dep wiring. State lives in state.ts, not here.
     state.ts                — Shared reactive state object, clear functions, applyPatch, navToken.
-    load-case.ts            — Case page orchestrator. Injected deps, never touches state directly.
-    load-account.ts         — Account page loader.
-    load-course-offering.ts — CourseOffering page loader. Canvas roster is primary student source; joined to SF Contacts by Canvas User ID only (no name/email fallback — unmatched enrollments surface a loud roster-mismatch error).
-    load-canvas-messages.ts — Canvas conversations loader. Pure async.
-    case-helpers.ts         — SOQL builder, record mapper, incident classifier, email matcher.
-    case-types.ts           — Shared type definitions for the case loading pipeline.
-    case-student-resolution.ts — Student lookup pipeline: account → enrollment → contact → email.
-    case-course-and-instructor.ts — CO resolution + instructor Canvas lookup.
-    sfapi.ts                — SF REST API helpers (getRecord, sfQuery, describeObject, parseRecordUrl).
+    overlay.tsx             — Shadow DOM mount for the Solid component tree.
     permissions.ts          — Extension storage: consent gate + settings.
-    field-utils.ts          — Shared utilities (cleanTermName).
-    resolve.ts              — Field resolution with diagnostic logging (pick, diag, makeFieldAccessor).
-    observer.ts             — DOM field observation for SF pages.
-    student-courses.ts      — Canvas course grouping by term.
+    bridge.ts               — Content-side of the page bridge; injects src/page/page-bridge.ts and offers a promise API. (Known violation of its own arete: transport failures degrade to safe-default empties — not yet distinguishable from genuine empties. Flagged for future zergling.)
+    capture.ts              — FERPA-safe DOM snapshot for support diagnostics.
+    observer.ts             — Writes field-resolution edges to the rhizome graph (a sibling repo). Cross-process integration, not core.
+    field-observer.ts       — Lazy trigger system for SF Lightning fields. Features register triggers, fire when their fields appear.
+    student-courses.ts      — Canvas course → term-grouped views transform.
+
+    case/    — case-page resolution pipeline (5 src + 5 test, at cap)
+      types.ts                  — Shared type contract (LoadCaseDeps, CasePatch, ...). No runtime code.
+      helpers.ts                — Pure functions: SOQL builder, record mapper, incident classifier, email matcher.
+      student-resolution.ts     — Strict-identity student lookup: account → enrollment → contact. No email fallback.
+      course-and-instructor.ts  — CO → Canvas course mapping; strict instructor resolution.
+      load.ts                   — Orchestrator. COP → course → student → instructor.
+
+    loaders/ — view-shaped data producers (4 src + 4 test)
+      account.ts                — Student/instructor Account page loader.
+      account-cases.ts          — Recent cases list for a student (bounded, sorted newest-first).
+      canvas-messages.ts        — Canvas conversations between a student and an optional instructor.
+      course-offering.ts        — CourseOffering page loader. Canvas roster primary, joined to SF Contacts strictly by Canvas User ID. Unmatched enrollments surface a loud roster-mismatch error. (Known v0.4.5 limitation: the SF SOQL relationship name to traverse Contact via CourseOfferingParticipant needs HEDA-aware path — currently all rosters show 100% unmatched. Fix pending verified SF schema.)
+
+    sf/      — Salesforce integration layer (4 src + 1 test)
+      api.ts                    — REST client; routes through background. (Was sfapi.ts.)
+      dom.ts                    — Lightning DOM reader; PII hashed at the parse boundary. (Was salesforce.ts.)
+      resolve.ts                — Field resolution: pick, diag, makeFieldAccessor.
+      utils.ts                  — SF term-code cleanup (cleanTermName). (Was field-utils.ts.)
+
     overlay.css             — All styles (injected into Shadow DOM).
   components/
     Overlay.tsx             — Root shell. Permission gate, view routing, diagnostic builder, update check.
@@ -57,6 +73,10 @@ src/
 **Canvas API auth.** Cookie-based, not OAuth. Background script reads `_csrf_token` from `unity.instructure.com`. No API keys in the extension. Session check via `canvas-session-check` message type.
 
 **Identity joins.** When matching a person between SF and Canvas, use the Canvas User ID (stored on SF Account as `Canvas_User_ID__pc` and on SF Contact as `Canvas_User_ID__c`) as the identity key. Canvas enrollment records carry the same `user_id` — an id↔id comparison cannot collide. **Do not fall back to email or name matching** unless the SF record has no Canvas User ID declared (the "bootstrap" case, where email → Canvas search_users is used strictly with `findExactEmailMatch`). Name-joins and loose email-joins silently produce wrong-student bugs; if the declared Canvas ID doesn't match, surface a loud error rather than guessing.
+
+**HEDA managed package on this org.** SF objects in this codebase use the `hed__` prefix for the Higher Education Data Architecture package — e.g. `hed__Contact__c` (FK on CourseOfferingParticipant), `hed__Contact__r` (traversal), `hed__Course_Offering__c`, `hed__Term__c`, `hed__Term__r.Name`. Loaders that traverse relationships need the `hed__` prefix to match the org's schema. The case-loader's `pick(cop, "ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c")` pattern is the right defensive shape: try the HEDA name first, then standard fallbacks. When in doubt about a relationship name, check `field-observer` / `pick` patterns in case/load.ts or grep for prior known-working SOQL — do NOT guess.
+
+**Telos and Arete in file headers.** Most files in src/content/ now carry a top JSDoc block with three labeled lines: a one-line description (what it does), a Telos (what the file is for), and an Arete (what excellence at being this file looks like). The Arete can be aspirational — a file in known violation of its own arete is legible signal, not embarrassment (bridge.ts is the canonical example). Convention is documented in `~/repos/agent-frames/lings/hatchery-accounting.md` including the celebrated-suppression test ("is the failure hidden from a caller still listening?") and the cap-of-5 rule for directory-level Telos.
 
 ## When Adding State
 
