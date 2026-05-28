@@ -1,9 +1,18 @@
 /**
  * Content-script side of the page bridge.
  *
+ * Telos: let the extension read fields from the host page's JS context
+ *   (Salesforce LWC state) without coupling content-script code to the
+ *   page's own globals.
+ * Arete: the bridge is invisible to its callers — request() looks like
+ *   any other promise; failures degrade quietly to safe defaults rather
+ *   than throwing, so a missing page-bridge never breaks a page load.
+ *
  * Injects page-bridge.ts into the page context and provides
  * a promise-based API for the rest of the extension to use.
  */
+
+import browser from "webextension-polyfill"
 
 const CHANNEL = "ueu-dean-tools"
 
@@ -49,18 +58,17 @@ async function request<T>(action: string, extra?: Record<string, any>): Promise<
     }, 3000)
   })
 }
-
+//Can we move this with other exports, expectially because it's declared AFTER and can we just export x as y do avoid function overhead?
 export function injectBridge() {
   inject()
 }
-
 function inject(): Promise<void> {
   return new Promise((resolve) => {
     // If already ready, resolve immediately
     if (bridgeReady) { resolve(); return }
 
     const script = document.createElement("script")
-    script.src = chrome.runtime.getURL("src/content/page-bridge.js")
+    script.src = browser.runtime.getURL("src/content/page-bridge.js")
     document.head.appendChild(script)
     script.onload = () => {
       script.remove()
