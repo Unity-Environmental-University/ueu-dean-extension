@@ -13,8 +13,8 @@
  * Pure data shapes. No runtime code, no dependencies.
  */
 
-import type { DiagEntry } from "./resolve"
-import type { SoqlResult } from "./sfapi"
+import type { DiagEntry } from "../resolve"
+import type { SoqlResult } from "../sfapi"
 
 // ── Dep injection interface ───────────────────────────────────────────────────
 

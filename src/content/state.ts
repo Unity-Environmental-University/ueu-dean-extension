@@ -13,7 +13,7 @@ import type { TermGroup } from "./student-courses"
 import type {
   CasePatch, CaseData, CanvasState, DishonestyState,
   GradeAppealState, InstructorState, PriorCase,
-} from "./case-types"
+} from "./case/types"
 
 /** Shared reactive state that the overlay UI reads from */
 export const state = {

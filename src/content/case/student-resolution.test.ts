@@ -6,9 +6,9 @@ import {
   resolveStudentFromEnrollment,
   resolveStudentFromContact,
   resolveStudent,
-} from "./case-student-resolution"
-import { makeTestCaseDeps } from "../test-utils"
-import type { CanvasState } from "./case-types"
+} from "./student-resolution"
+import { makeTestCaseDeps } from "../../test-utils"
+import type { CanvasState } from "./types"
 
 function baseCanvas(courseId = "100"): CanvasState {
   return {

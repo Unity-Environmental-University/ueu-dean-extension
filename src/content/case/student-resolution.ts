@@ -19,9 +19,9 @@
  * settled (found, or terminal error). `false` means "try the next identifier".
  */
 
-import { CANVAS_URL, isCanvasAuthError } from "../constants"
-import { createDiagLog } from "./resolve"
-import type { LoadCaseDeps, CanvasState } from "./case-types"
+import { CANVAS_URL, isCanvasAuthError } from "../../constants"
+import { createDiagLog } from "../resolve"
+import type { LoadCaseDeps, CanvasState } from "./types"
 
 /** The single failure path: no declared Canvas ID anywhere. Fail loud. */
 function finalizeUnresolved(deps: LoadCaseDeps, detail: string): true {

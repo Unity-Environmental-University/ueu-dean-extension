@@ -6,16 +6,16 @@
  * resolution in case-student-resolution.ts and case-course-and-instructor.ts.
  */
 
-import { makeFieldAccessor, createDiagLog, type DiagLog } from "./resolve"
-import { classifyIncident, buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./case-helpers"
-import { resolveCanvasAndStudent, resolveInstructor } from "./case-course-and-instructor"
+import { makeFieldAccessor, createDiagLog, type DiagLog } from "../resolve"
+import { classifyIncident, buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./helpers"
+import { resolveCanvasAndStudent, resolveInstructor } from "./course-and-instructor"
 import type {
   LoadCaseDeps, CasePatch, CaseData, CanvasState,
   DishonestyState, GradeAppealState,
-} from "./case-types"
+} from "./types"
 
 // Re-export types for consumers
-export type { LoadCaseDeps, CasePatch } from "./case-types"
+export type { LoadCaseDeps, CasePatch } from "./types"
 
 // ── COP resolution ───────────────────────────────────────────────────────────
 

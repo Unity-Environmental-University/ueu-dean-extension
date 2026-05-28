@@ -3,7 +3,7 @@
  */
 
 import { Show } from "solid-js"
-import type { GradeAppealState } from "../content/case-types"
+import type { GradeAppealState } from "../content/case/types"
 
 export function GradeAppealSummary(props: { gradeAppeal: GradeAppealState }) {
   const g = props.gradeAppeal

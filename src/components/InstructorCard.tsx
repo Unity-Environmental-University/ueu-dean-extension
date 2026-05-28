@@ -4,7 +4,7 @@
 
 import { Show } from "solid-js"
 import { CanvasUserLinks } from "./CanvasUserLinks"
-import type { InstructorState, CanvasState } from "../content/case-types"
+import type { InstructorState, CanvasState } from "../content/case/types"
 
 export function InstructorCard(props: {
   instructor: InstructorState

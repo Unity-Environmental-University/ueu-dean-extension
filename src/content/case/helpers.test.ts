@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { classifyIncident, findExactEmailMatch, extractCourseCode, mapCaseRecord, type CaseListRecord } from "./case-helpers"
+import { classifyIncident, findExactEmailMatch, extractCourseCode, mapCaseRecord, type CaseListRecord } from "./helpers"
 
 describe("classifyIncident", () => {
   it("prop: null always yields 'other'", () => {

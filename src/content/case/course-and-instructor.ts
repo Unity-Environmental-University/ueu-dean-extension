@@ -13,11 +13,11 @@
  * Maps a CourseOffering record to a Canvas course ID, then resolves the instructor.
  */
 
-import { CANVAS_URL } from "../constants"
-import { createDiagLog } from "./resolve"
-import { resolveStudent } from "./case-student-resolution"
-import { findExactEmailMatch } from "./case-helpers"
-import type { LoadCaseDeps, CanvasState, InstructorState } from "./case-types"
+import { CANVAS_URL } from "../../constants"
+import { createDiagLog } from "../resolve"
+import { resolveStudent } from "./student-resolution"
+import { findExactEmailMatch } from "./helpers"
+import type { LoadCaseDeps, CanvasState, InstructorState } from "./types"
 
 export async function resolveCanvasFromCo(
   coId: string,

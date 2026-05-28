@@ -10,7 +10,7 @@
 
 import { createSignal, createMemo, Show, For, type Accessor, type Setter } from "solid-js"
 import type { useStore } from "./useStore"
-import type { PriorCase } from "../content/case-types"
+import type { PriorCase } from "../content/case/types"
 
 export interface HistoryDrawerState {
   drawerOpen: Accessor<boolean>

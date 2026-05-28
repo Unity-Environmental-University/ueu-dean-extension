@@ -15,8 +15,8 @@
 
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadCase } from "./load-case"
-import { makeTestCaseDeps } from "../test-utils"
+import { loadCase } from "./load"
+import { makeTestCaseDeps } from "../../test-utils"
 
 // ── Helper: build a Case record with configurable fields ─────────────────────
 

@@ -4,7 +4,7 @@
 
 import { Show } from "solid-js"
 import { INCIDENT_LABELS } from "./caseViewHelpers"
-import type { DishonestyState } from "../content/case-types"
+import type { DishonestyState } from "../content/case/types"
 
 export function DishonestySummary(props: { dishonesty: DishonestyState }) {
   const d = props.dishonesty

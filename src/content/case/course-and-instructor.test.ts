@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { resolveCanvasFromCo, resolveInstructor } from "./case-course-and-instructor"
-import { makeTestCaseDeps } from "../test-utils"
+import { resolveCanvasFromCo, resolveInstructor } from "./course-and-instructor"
+import { makeTestCaseDeps } from "../../test-utils"
 
 // ── resolveCanvasFromCo ──────────────────────────────────────────────────────
 

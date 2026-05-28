@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadCase, loadPriorCases } from "./load-case"
-import { mapCaseRecord } from "./case-helpers"
-import { makeTestCaseDeps, arbCaseListRecord } from "../test-utils"
+import { loadCase, loadPriorCases } from "./load"
+import { mapCaseRecord } from "./helpers"
+import { makeTestCaseDeps, arbCaseListRecord } from "../../test-utils"
 
 describe("loadPriorCases", async () => {
   it("prop: maps all returned records to PriorCase via shared mapper", async () => {
