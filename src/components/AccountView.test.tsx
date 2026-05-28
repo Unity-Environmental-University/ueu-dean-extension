@@ -65,7 +65,7 @@ const arbCasesResult: fc.Arbitrary<AccountCasesResult> = fc
 const arbAccountData = fc.record({
   accountName: fc.string({ minLength: 1 }),
   canvasUserId: fc.option(fc.stringMatching(/^[0-9]+$/), { nil: null }),
-  lastActivityAt: fc.option(fc.date().map(d => d.toISOString()), { nil: null }),
+  lastActivityAt: fc.option(fc.date({ noInvalidDate: true }).map(d => d.toISOString()), { nil: null }),
   error: fc.constant(null),
   termGroups: fc.constant([]),
 })
