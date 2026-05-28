@@ -52,7 +52,6 @@ export async function resolveCanvasAndStudent(opts: {
   accountId: string | null
   contactId: string | null
   enrollmentId: string | null
-  email: string | null
   onName: (name: string) => void
   canvas: CanvasState | null
 }, deps: LoadCaseDeps): Promise<CanvasState | null> {

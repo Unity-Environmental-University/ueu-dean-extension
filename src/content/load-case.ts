@@ -119,7 +119,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
 
     const caseCoId = f("Course Offering", "Course_Offering__c", "CourseOffering__c")
     const resolvedCoId = copCoId ?? caseCoId
-    const contactEmail = caseData.contactEmail
 
     const incidentRaw = f("Incident Type", "Incident_Type__c", "Type_of_Incident__c", "Category__c")
     const assignmentName = f("Assignment", "Assignment__c", "Assignment_Name__c")
@@ -145,7 +144,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
           accountId: copAccountId,
           contactId: copContactId,
           enrollmentId: copEnrollmentId,
-          email: contactEmail,
           onName: (name) => { if (!deps.isStale()) deps.onUpdate({ dishonesty: { ...dishonesty, courseOfferingName: name } }) },
           canvas,
         }, deps)
@@ -180,7 +178,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
           accountId: copAccountId,
           contactId: copContactId,
           enrollmentId: copEnrollmentId,
-          email: contactEmail,
           onName: (name) => { if (!deps.isStale()) deps.onUpdate({ gradeAppeal: { ...gradeAppeal, courseOfferingName: name } }) },
           canvas,
         }, deps)
@@ -196,7 +193,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
         accountId: copAccountId,
         contactId: copContactId,
         enrollmentId: copEnrollmentId,
-        email: contactEmail,
         onName: () => {},
         canvas,
       }, deps)
