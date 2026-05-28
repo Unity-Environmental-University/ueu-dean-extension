@@ -6,9 +6,9 @@
  */
 
 import type { DiagEntry } from "./resolve"
-import type { CourseOfferingResult } from "./load-course-offering"
-import type { AccountCasesResult } from "./load-account-cases"
-import type { CanvasConversation } from "./load-canvas-messages"
+import type { CourseOfferingResult } from "./loaders/course-offering"
+import type { AccountCasesResult } from "./loaders/account-cases"
+import type { CanvasConversation } from "./loaders/canvas-messages"
 import type { TermGroup } from "./student-courses"
 import type {
   CasePatch, CaseData, CanvasState, DishonestyState,

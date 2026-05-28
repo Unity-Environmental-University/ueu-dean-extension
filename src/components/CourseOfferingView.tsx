@@ -6,7 +6,7 @@
  */
 
 import { createSignal, Show, For } from "solid-js"
-import type { EnrolledStudent } from "../content/load-course-offering"
+import type { EnrolledStudent } from "../content/loaders/course-offering"
 import { scoreColor, formatScore, formatLda } from "./format"
 import { useStore } from "./useStore"
 import { CANVAS_URL } from "../constants"

@@ -7,10 +7,10 @@
  * Pure async function with injected dependencies for testability.
  */
 
-import { CANVAS_URL, isCanvasAuthError } from "../constants"
-import { createDiagLog, type DiagLog } from "./resolve"
-import type { SoqlResult } from "./sfapi"
-import { cleanTermName } from "./field-utils"
+import { CANVAS_URL, isCanvasAuthError } from "../../constants"
+import { createDiagLog, type DiagLog } from "../resolve"
+import type { SoqlResult } from "../sfapi"
+import { cleanTermName } from "../field-utils"
 
 export interface LoadCourseOfferingDeps {
   getRecord: <T>(objectType: string, id: string) => Promise<T>

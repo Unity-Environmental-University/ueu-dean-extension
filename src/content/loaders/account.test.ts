@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadAccountCourses, type LoadAccountDeps } from "./load-account"
-import type { CanvasCourse } from "./student-courses"
-import { arbCanvasTerm, arbCanvasCourse, arbCanvasCourseSet } from "../test-utils"
+import { loadAccountCourses, type LoadAccountDeps } from "./account"
+import type { CanvasCourse } from "../student-courses"
+import { arbCanvasTerm, arbCanvasCourse, arbCanvasCourseSet } from "../../test-utils"
 
 // --- Helpers ---
 

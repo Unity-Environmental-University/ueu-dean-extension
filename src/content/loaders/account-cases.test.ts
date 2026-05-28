@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadAccountCases } from "./load-account-cases"
-import { makeTestAccountCasesDeps, arbCaseListRecord } from "../test-utils"
+import { loadAccountCases } from "./account-cases"
+import { makeTestAccountCasesDeps, arbCaseListRecord } from "../../test-utils"
 
 describe("loadAccountCases", () => {
   it("prop: maps all returned records and counts open cases correctly", async () => {

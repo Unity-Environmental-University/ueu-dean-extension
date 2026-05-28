@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadCanvasConversations, type LoadMessagesDeps } from "./load-canvas-messages"
+import { loadCanvasConversations, type LoadMessagesDeps } from "./canvas-messages"
 
 function makeDeps(overrides: Partial<{
   canvasFetchResults: unknown[]

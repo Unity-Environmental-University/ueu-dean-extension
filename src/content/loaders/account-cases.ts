@@ -17,8 +17,8 @@
  * Cases link via AccountId directly — no extra query needed.
  */
 
-import { buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./case/helpers"
-import type { PriorCase } from "./case/types"
+import { buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "../case/helpers"
+import type { PriorCase } from "../case/types"
 
 export interface AccountCasesResult {
   cases: PriorCase[]

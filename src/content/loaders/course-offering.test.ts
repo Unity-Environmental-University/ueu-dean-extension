@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
-import { loadCourseOffering, type LoadCourseOfferingDeps } from "./load-course-offering"
+import { loadCourseOffering, type LoadCourseOfferingDeps } from "./course-offering"
 
 function makeDeps(overrides: Partial<{
   co: Record<string, unknown>

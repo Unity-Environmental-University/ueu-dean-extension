@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen } from "@solidjs/testing-library"
 import fc from "fast-check"
 import { state } from "../content/core"
-import type { AccountCasesResult } from "../content/load-account-cases"
+import type { AccountCasesResult } from "../content/loaders/account-cases"
 import type { PriorCase } from "../content/case/types"
 
 // Mock webextension-polyfill — components import it for browser.runtime.sendMessage
