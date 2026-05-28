@@ -1,6 +1,15 @@
 /**
  * case-course-and-instructor.ts — resolve Canvas course and instructor from SF data.
  *
+ * Telos: bridge a Salesforce CourseOffering record to its Canvas course
+ *   and (separately) to its instructor's Canvas identity, so a case page
+ *   can show a working "open in Canvas" link for both the course and the
+ *   person who taught it.
+ * Arete: instructor resolution is *strict* — a course-scoped Canvas
+ *   search that returns one user whose email doesn't match is rejected,
+ *   not silently accepted. Course resolution fails loud when no
+ *   Canvas_Course_ID__c exists rather than guessing by name.
+ *
  * Maps a CourseOffering record to a Canvas course ID, then resolves the instructor.
  */
 

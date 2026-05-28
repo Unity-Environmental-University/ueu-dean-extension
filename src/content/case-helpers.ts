@@ -1,6 +1,14 @@
 /**
  * case-helpers.ts — pure utility functions for case loading.
  *
+ * Telos: house the small reusable pieces the case-loading pipeline
+ *   needs — SOQL query building, record→case mapping, incident-type
+ *   classification, exact email matching — so the loaders themselves
+ *   stay focused on orchestration, not field mechanics.
+ * Arete: every function in this file is pure (input → output, no I/O,
+ *   no state). The "easy to test in isolation" claim is literal: tests
+ *   here construct values directly, never need dep injection.
+ *
  * No dependencies, no side effects. Easy to test in isolation.
  */
 

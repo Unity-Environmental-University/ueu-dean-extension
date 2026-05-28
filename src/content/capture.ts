@@ -1,6 +1,14 @@
 /**
  * Capture a redacted snapshot of the current page's DOM structure.
  *
+ * Telos: give support a paste-able diagnostic of *which fields exist on
+ *   the page* without exposing any student data — so a dean reporting
+ *   "the case page didn't load" can share the page shape without
+ *   triggering a FERPA incident.
+ * Arete: redaction is conservative by default — when in doubt, redact.
+ *   The function is safe to invoke on any page the extension touches;
+ *   the output is safe to forward without a review pass.
+ *
  * Keeps element tags, class names, and field labels.
  * Replaces all text content in value positions with "[REDACTED]".
  * Safe to paste — no PII leaves the browser.

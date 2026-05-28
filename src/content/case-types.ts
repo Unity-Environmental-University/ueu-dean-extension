@@ -1,6 +1,15 @@
 /**
  * case-types.ts — shared type definitions for the case loading pipeline.
  *
+ * Telos: name the contract between the case loaders, the state layer,
+ *   and the components — so a refactor that changes a CasePatch field
+ *   shape is impossible without crossing this file, and changes here
+ *   are visible to every consumer in the type system.
+ * Arete: nothing here executes. If you find yourself adding runtime
+ *   code, you're in the wrong file — move it to case-helpers.ts (pure)
+ *   or one of the loaders (effectful). The discipline is what makes
+ *   the type names trustworthy.
+ *
  * Pure data shapes. No runtime code, no dependencies.
  */
 

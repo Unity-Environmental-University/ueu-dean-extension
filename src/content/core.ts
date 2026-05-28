@@ -1,6 +1,16 @@
 /**
  * Core — the heart of the dean's tool.
  *
+ * Telos: detect when the user navigates to a Salesforce record page,
+ *   pick the right loader for that record type, wire it with the deps
+ *   it needs (SF API, Canvas API, isStale, onUpdate), and let it run.
+ *   Nothing else in the codebase decides "which loader runs when."
+ * Arete: state is owned by state.ts, not here — core wires and
+ *   dispatches but never holds. Navigation is re-entrancy-safe (the
+ *   stale-token pattern lets superseded loaders bail without
+ *   corrupting the next page's data). When you see logic here that
+ *   isn't dispatch or wiring, it's drifted and belongs elsewhere.
+ *
  * Watches the URL for record page navigation, dispatches loaders,
  * and wires dependencies. State lives in state.ts.
  */

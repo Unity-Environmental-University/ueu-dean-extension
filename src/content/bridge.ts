@@ -4,9 +4,14 @@
  * Telos: let the extension read fields from the host page's JS context
  *   (Salesforce LWC state) without coupling content-script code to the
  *   page's own globals.
- * Arete: the bridge is invisible to its callers — request() looks like
- *   any other promise; failures degrade quietly to safe defaults rather
- *   than throwing, so a missing page-bridge never breaks a page load.
+ * Arete: transport failures are *distinguishable* from genuine empties.
+ *   Right now they are NOT — request() returns []/{}/null on a 3s
+ *   timeout with no signal to the caller, which is algedonic suppression
+ *   dressed as resilience. The honest virtue would be: a timeout returns
+ *   a discriminable value (e.g. {kind:"timeout"}) so callers can decide
+ *   whether to retry, warn the user, or proceed. Until that's wired,
+ *   this file is in known violation of its own arete — flagged for a
+ *   future zergling, not a drone.
  *
  * Injects page-bridge.ts into the page context and provides
  * a promise-based API for the rest of the extension to use.
