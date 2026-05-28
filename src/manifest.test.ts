@@ -63,4 +63,19 @@ describe("page-bridge runtime URL points to a file that will exist in the build"
     const tsPath = resolve(REPO_ROOT, jsPath.replace(/\.js$/, ".ts"))
     expect(existsSync(tsPath), `bridge.ts points at ${jsPath} but no corresponding .ts source exists`).toBe(true)
   })
+
+  it("vite.config.ts additionalInputs all point at real .ts sources", () => {
+    // vite.config has hardcoded entry paths (e.g. additionalInputs: ["src/.../page-bridge.ts"]).
+    // A reorg that moves a file without updating vite.config produces a silent
+    // build failure ("Could not resolve entry module …") — this test surfaces
+    // the broken path before the build does. Added after Wave D of the
+    // src/content reorg caught exactly this failure mode.
+    const viteConfig = readFileSync(resolve(REPO_ROOT, "vite.config.ts"), "utf8")
+    const additionalInputs = viteConfig.match(/additionalInputs\s*:\s*\[([^\]]*)\]/)
+    expect(additionalInputs, "vite.config.ts must declare additionalInputs (or remove this test)").not.toBeNull()
+    const paths = [...additionalInputs![1].matchAll(/["']([^"']+)["']/g)].map(m => m[1])
+    for (const p of paths) {
+      expect(existsSync(resolve(REPO_ROOT, p)), `vite.config.ts additionalInputs path missing: ${p}`).toBe(true)
+    }
+  })
 })

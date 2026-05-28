@@ -51,7 +51,7 @@ export default defineConfig({
     webExtension({
       manifest: browserManifest,
       browser,
-      additionalInputs: ["src/content/page-bridge.ts"],
+      additionalInputs: ["src/page/page-bridge.ts"],
     }),
     copyStatic("docs"),
   ],

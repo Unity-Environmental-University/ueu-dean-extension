@@ -45,7 +45,7 @@
 
   "web_accessible_resources": [
     {
-      "resources": ["src/content/page-bridge.js"],
+      "resources": ["src/page/page-bridge.js"],
       "matches": ["https://*.salesforce.com/*", "https://*.force.com/*"]
     },
     {

@@ -73,7 +73,7 @@ function inject(): Promise<void> {
     if (bridgeReady) { resolve(); return }
 
     const script = document.createElement("script")
-    script.src = browser.runtime.getURL("src/content/page-bridge.js")
+    script.src = browser.runtime.getURL("src/page/page-bridge.js")
     document.head.appendChild(script)
     script.onload = () => {
       script.remove()
