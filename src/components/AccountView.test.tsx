@@ -84,10 +84,26 @@ describe("AccountView", () => {
       await fc.assert(
         fc.asyncProperty(arbAccountData, arbCasesResult, async (account, cases) => {
           setState({ accountData: account as any, accountCases: cases })
-          const { unmount } = await renderAccountView()
+          const { container, unmount } = await renderAccountView()
 
           if (cases.openCount > 0) {
-            expect(screen.getByText(String(cases.openCount))).toBeTruthy()
+            // Scope the count assertion to the badge's own span. The bare
+            // count digit (e.g. "3") is short enough to collide with any
+            // other lone-digit text node in the tree — that collision made
+            // screen.getByText(String(openCount)) intermittently throw
+            // "found multiple elements". Scoping to .ueu-case-signal-count
+            // can't collide; if the count is missing or doubled WITHIN the
+            // badge, fail loud with the rendered HTML so the next reader sees
+            // the real DOM instead of guessing. (Instrumented, not "fixed":
+            // we don't yet claim to know every collision source.)
+            const counts = container.querySelectorAll(".ueu-case-signal-count")
+            if (counts.length !== 1) {
+              throw new Error(
+                `expected exactly one .ueu-case-signal-count, got ${counts.length}. ` +
+                `openCount=${cases.openCount}, cases=${cases.cases.length}. DOM:\n${container.innerHTML}`,
+              )
+            }
+            expect(counts[0].textContent).toBe(String(cases.openCount))
             const label = cases.openCount === 1 ? "open case" : "open cases"
             expect(screen.getByText(label)).toBeTruthy()
           } else {
