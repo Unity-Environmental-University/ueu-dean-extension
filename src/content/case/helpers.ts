@@ -12,7 +12,7 @@
  * No dependencies, no side effects. Easy to test in isolation.
  */
 
-import { cleanTermName } from "../field-utils"
+import { cleanTermName } from "../sf/utils"
 import type { PriorCase } from "./types"
 
 // ── SOQL case query builder ──────────────────────────────────────────────────

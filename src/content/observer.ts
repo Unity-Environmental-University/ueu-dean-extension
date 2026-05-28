@@ -7,7 +7,7 @@
  */
 
 import browser from "webextension-polyfill"
-import type { DiagEntry } from "./resolve"
+import type { DiagEntry } from "./sf/resolve"
 
 function rhizomeObserve(obs: {
   subject: string; predicate: string; object: string

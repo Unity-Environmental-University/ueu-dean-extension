@@ -14,7 +14,7 @@
  */
 
 import { CANVAS_URL } from "../../constants"
-import { createDiagLog } from "../resolve"
+import { createDiagLog } from "../sf/resolve"
 import { resolveStudent } from "./student-resolution"
 import { findExactEmailMatch } from "./helpers"
 import type { LoadCaseDeps, CanvasState, InstructorState } from "./types"

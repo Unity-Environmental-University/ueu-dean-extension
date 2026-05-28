@@ -21,7 +21,7 @@
 
 import { isCanvasAuthError } from "../../constants"
 import { groupByTerm, overallLda, type CanvasCourse, type TermGroup } from "../student-courses"
-import { createDiagLog, type DiagLog } from "../resolve"
+import { createDiagLog, type DiagLog } from "../sf/resolve"
 
 export interface AccountResult {
   canvasUserId: string | null

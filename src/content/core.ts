@@ -16,9 +16,9 @@
  */
 
 import browser from "webextension-polyfill"
-import { getRecord, parseRecordUrl, describeObject, sfQuery } from "./sfapi"
+import { getRecord, parseRecordUrl, describeObject, sfQuery } from "./sf/api"
 import { getPermissions } from "./permissions"
-import { pick, createDiagLog, type DiagLog } from "./resolve"
+import { pick, createDiagLog, type DiagLog } from "./sf/resolve"
 import { observeFields, observeCaseComplete } from "./observer"
 import { loadAccountCourses } from "./loaders/account"
 import { loadCase as loadCaseImpl } from "./case/load"

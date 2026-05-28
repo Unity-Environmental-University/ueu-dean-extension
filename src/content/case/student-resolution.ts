@@ -20,7 +20,7 @@
  */
 
 import { CANVAS_URL, isCanvasAuthError } from "../../constants"
-import { createDiagLog } from "../resolve"
+import { createDiagLog } from "../sf/resolve"
 import type { LoadCaseDeps, CanvasState } from "./types"
 
 /** The single failure path: no declared Canvas ID anywhere. Fail loud. */

@@ -5,7 +5,7 @@
  * PII is hashed at the parse boundary — nothing downstream ever sees real names.
  */
 
-import type { DishonestyCaseRecord } from "../types/records"
+import type { DishonestyCaseRecord } from "../../types/records"
 
 /** querySelectorAll that pierces shadow roots */
 function deepQueryAll(root: Node, selector: string): Element[] {

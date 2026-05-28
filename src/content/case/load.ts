@@ -6,7 +6,7 @@
  * resolution in case-student-resolution.ts and case-course-and-instructor.ts.
  */
 
-import { makeFieldAccessor, createDiagLog, type DiagLog } from "../resolve"
+import { makeFieldAccessor, createDiagLog, type DiagLog } from "../sf/resolve"
 import { classifyIncident, buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./helpers"
 import { resolveCanvasAndStudent, resolveInstructor } from "./course-and-instructor"
 import type {

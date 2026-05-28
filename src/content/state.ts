@@ -5,7 +5,7 @@
  * bumped on state.notify(). No framework store — intentionally simple.
  */
 
-import type { DiagEntry } from "./resolve"
+import type { DiagEntry } from "./sf/resolve"
 import type { CourseOfferingResult } from "./loaders/course-offering"
 import type { AccountCasesResult } from "./loaders/account-cases"
 import type { CanvasConversation } from "./loaders/canvas-messages"

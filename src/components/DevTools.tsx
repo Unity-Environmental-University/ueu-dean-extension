@@ -9,7 +9,7 @@ import { Show } from "solid-js"
 import { saveSettings } from "../content/permissions"
 import { hash, safeDetail, safeText } from "./safe-text"
 import { useStore } from "./useStore"
-import type { DiagEntry } from "../content/resolve"
+import type { DiagEntry } from "../content/sf/resolve"
 
 export function DevTools(props: {
   diagnostics: () => DiagEntry[]
