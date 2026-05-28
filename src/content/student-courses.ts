@@ -129,7 +129,19 @@ export function overallLda(termGroups: TermGroup[]): string | null {
   return latest
 }
 
-/** Compute term GPA-like summary: average of non-null current scores */
+
+/**
+ * Compute a term snapshot — the average of non-null current scores across
+ * the term's courses. Used by AccountView to give the advisor a per-term
+ * "how is this term going" number at a glance.
+ *
+ * Deliberately NOT credit-weighted: the use case is the snapshot, not a
+ * GPA proxy. Equal weighting answers "is this student averaging X% across
+ * what they're taking right now," which is what the advisor wants to see
+ * before they decide whether to dig deeper. (Credit data isn't carried on
+ * TermGroup either; adding credit-weighting would require a different
+ * data source.)
+ */
 export function termAverage(term: TermGroup): number | null {
   const scores = term.courses
     .map(c => c.currentScore)
