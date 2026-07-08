@@ -236,7 +236,17 @@ async function doNavigateInner() {
     return
   }
 
-  if (state.page?.recordId === parsed.recordId && (state.caseData || state.canvas || state.accountData || state.offeringData)) return
+  // Skip-reload guard: same record, already loaded, don't redo the work.
+  // Checks BOTH recordId and objectType — SF record IDs are unique per org so
+  // objectType can't actually disagree for a matching recordId today, but the
+  // guard's whole job is "is this genuinely the same page," and checking only
+  // half of "same page" is a landmine for the next person who loosens that
+  // uniqueness assumption (e.g. widening parseRecordUrl's regex).
+  if (
+    state.page?.recordId === parsed.recordId &&
+    state.page?.objectType === parsed.objectType &&
+    (state.caseData || state.canvas || state.accountData || state.offeringData)
+  ) return
 
   // Clear old state, set new page + loading, then notify once.
   // Single notify means the UI goes straight from old content → "Loading..."

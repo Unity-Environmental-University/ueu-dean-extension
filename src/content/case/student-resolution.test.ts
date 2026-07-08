@@ -210,6 +210,68 @@ describe("resolveStudent", () => {
     expect(patches.find(p => "canvas" in p && p.canvas?.studentId)).toBeUndefined()
   })
 
+  it("account resolves pronouns but not ID, enrollment later resolves ID: final label must come from the SAME source as the ID, never carried over from Account", async () => {
+    // Synthetic scenario from the 2026-07-08 clearness-committee sitting
+    // (docs/committees/2026-07-08-wrong-student-bridge-core-resolution-load.md,
+    // finding #1): Account resolution can set studentPronouns/studentName
+    // while leaving studentId null, then a LATER source (enrollment) resolves
+    // the actual studentId. If the SF data is internally inconsistent, the
+    // dean would see a correct Canvas ID/link paired with a stale label from
+    // a different, unresolved source — right ID, wrong label. No FERPA data;
+    // "Account Pronouns" and "Enrollment Name" below are synthetic markers,
+    // not real values, chosen to make a cross-source leak obvious if present.
+    const { deps, patches } = makeTestCaseDeps({
+      records: {
+        // Account has NO Canvas_User_ID__pc (so it can't resolve studentId)
+        // but DOES carry a gender-identity/pronouns field — resolveFromAccount
+        // sets studentPronouns unconditionally even when studentId stays null.
+        Account: { Gender_Identity__c: "Account Pronouns (unresolved source)" },
+      },
+      canvasResults: [[{ id: 1, user_id: 999, user: { name: "Enrollment Name (resolved source)" } }]],
+    })
+    await resolveStudent({
+      accountId: "001TEST", enrollmentId: "ENR001", canvas: baseCanvas(),
+    }, deps)
+
+    const finalCanvasPatch = patches.filter(p => "canvas" in p).pop()
+    expect(finalCanvasPatch?.canvas?.studentId).toBe("999")
+    // The name must come from the source that resolved the ID (enrollment),
+    // not be silently absent-of-conflict because Account's studentPronouns
+    // happened not to collide with a name field. Pronouns from the
+    // unresolved Account source must not survive into the final patch either.
+    expect(finalCanvasPatch?.canvas?.studentName).toBe("Enrollment Name (resolved source)")
+    expect(finalCanvasPatch?.canvas?.studentPronouns).toBeFalsy()
+  })
+
+  it("unexpected throw from orchestration itself (not a resolver) fails loud rather than hanging loadingStudent forever", async () => {
+    // Every individual resolver (resolveFromAccount, resolveStudentFromEnrollment,
+    // resolveStudentFromContact) already catches its own errors internally —
+    // this test is specifically NOT about those; a throw inside one of them
+    // is absorbed by that resolver's own catch and never reaches here. It
+    // targets the orchestration logic in resolveStudent itself, which had no
+    // try/catch before this fix: simulate a defect there by making
+    // deps.onUpdate throw on its very FIRST call — the
+    // `{ loadingStudent: true, studentError: null }` write that happens
+    // directly in resolveStudentInner's own body, before any resolver runs —
+    // a stand-in for any future bug in the orchestration code itself.
+    const { deps, patches } = makeTestCaseDeps({
+      records: { Account: { Canvas_User_ID__pc: "1" } },
+    })
+    let calls = 0
+    const originalOnUpdate = deps.onUpdate
+    deps.onUpdate = (patch) => {
+      calls++
+      if (calls === 1) throw new Error("synthetic orchestration defect")
+      return originalOnUpdate(patch)
+    }
+    await resolveStudent({ accountId: "001TEST", canvas: baseCanvas() }, deps)
+
+    const lastLoading = patches.filter(p => "loadingStudent" in p).pop()
+    expect(lastLoading?.loadingStudent).toBe(false)
+    const errorPatch = patches.find(p => p.studentError === "Student identity resolution failed unexpectedly")
+    expect(errorPatch).toBeDefined()
+  })
+
   it("prop: loadingStudent is always set true then false", async () => {
     await fc.assert(fc.asyncProperty(
       fc.constantFrom("account", "enrollment", "contact", "none"),

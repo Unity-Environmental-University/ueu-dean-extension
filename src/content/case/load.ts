@@ -204,6 +204,16 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
     const instructorEmail = f("Instructor Email", "Instructor_Email__c")
     const instructorRaw = diagnostics.pick(rec, "Instructor__c", "Instructor_Name__c")
     if (instructorName || instructorEmail || instructorRaw) {
+      // Intentionally unawaited (fire-and-forget). Safe today because every
+      // deps.onUpdate call inside resolveInstructor writes only `instructor`
+      // or `diagnostics`, and onUpdate is gated on navigation staleness
+      // regardless of which fields a patch touches (see makeCaseDeps in
+      // core.ts) — a stale write from a superseded navigation is dropped
+      // whole. That safety is a property of TODAY's field usage inside
+      // resolveInstructor, not an enforced invariant: if a future edit adds
+      // reasoning there that depends on running before the code below (e.g.
+      // touching `canvas` or assuming ordering relative to loadPriorCases),
+      // re-await this call. (2026-07-08 clearness-committee finding, H4.)
       resolveInstructor(instructorName, instructorEmail, instructorRaw, canvas?.courseId ?? null, deps)
     }
 
@@ -215,6 +225,11 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
     // point doesn't propagate; a direct patch is the only way to surface this entry.
     deps.onUpdate({ diagnostics: [{ type: "prior-cases-contact", detail: `rawContactId=${rawContactId ?? "null"} copContactId=${copContactId ?? "null"} resolved=${resolvedContactId ?? "null"}` }] })
     if (resolvedContactId) {
+      // Intentionally unawaited — same reasoning as resolveInstructor above.
+      // loadPriorCases double-gates on deps.isStale() before each of its own
+      // onUpdate calls AND only ever writes `loadingPriorCases`,
+      // `priorCases`, or `diagnostics` — never a field this function reads
+      // after this point. (2026-07-08 clearness-committee finding, H4.)
       loadPriorCases(resolvedContactId, recordId, deps)
     } else {
       deps.onUpdate({ diagnostics: [{ type: "prior-cases-skip", detail: "no contactId available — skipping SOQL query" }] })

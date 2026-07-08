@@ -17,6 +17,16 @@
  *
  * Each resolver takes injected deps and returns `true` when resolution is
  * settled (found, or terminal error). `false` means "try the next identifier".
+ *
+ * Label consistency (2026-07-08 clearness-committee finding): ID
+ * collision-safety across sources is not the same guarantee as LABEL
+ * consistency across sources. resolveFromAccount can set studentPronouns
+ * (and orchestration can otherwise carry a stale studentName forward) from
+ * an Account that did NOT resolve the studentId, while a later, different
+ * source resolves the actual ID. resolveStudent's orchestration clears any
+ * Account-sourced label before checking another source, specifically so a
+ * dean never sees a correct ID paired with a label describing someone else.
+ * See docs/committees/2026-07-08-wrong-student-bridge-core-resolution-load.md.
  */
 
 import { CANVAS_URL, isCanvasAuthError } from "../../constants"
@@ -137,6 +147,33 @@ export async function resolveStudent(opts: {
   enrollmentId?: string | null
   canvas: CanvasState
 }, deps: LoadCaseDeps): Promise<void> {
+  try {
+    await resolveStudentInner(opts, deps)
+  } catch (e) {
+    // Every resolver below (resolveFromAccount, resolveStudentFromEnrollment,
+    // resolveStudentFromContact) already catches its own network/parse
+    // errors internally and returns a discriminated result — this catch is
+    // NOT for those. Its failure domain is narrower and stated here
+    // explicitly per house style: an unexpected throw from the
+    // orchestration logic itself (e.g. a future edit to the `apply`
+    // closure). Without this, such a throw would leave `loadingStudent:
+    // true` forever with no studentError — a silent hang, not a wrong
+    // guess, but still an algedonic-channel gap. Fail loud instead.
+    deps.onUpdate({
+      loadingStudent: false,
+      studentError: "Student identity resolution failed unexpectedly",
+      diagnostics: [{ type: "student-resolution-error", detail: String(e) }],
+    })
+  }
+}
+
+async function resolveStudentInner(opts: {
+  preferredName?: string | null
+  accountId?: string | null
+  contactId?: string | null
+  enrollmentId?: string | null
+  canvas: CanvasState
+}, deps: LoadCaseDeps): Promise<void> {
   let canvas = opts.canvas
   deps.onUpdate({ loadingStudent: true, studentError: null })
 
@@ -151,6 +188,22 @@ export async function resolveStudent(opts: {
     if (canvas.studentId) { deps.onUpdate({ loadingStudent: false }); return }
   }
 
+  // If Account resolution reached this point, it did NOT resolve studentId
+  // (the early return above catches the case where it did) — but it may
+  // still have set studentPronouns (and, in principle, a name) on `canvas`
+  // as a side effect (see resolveFromAccount). Those values describe
+  // whoever the Account record names, which is not yet a confirmed
+  // identity. If a later, different source (enrollment or contact) resolves
+  // the actual studentId, an Account-sourced label must not survive into
+  // the final result: a stale/inconsistent Account label paired with a
+  // correct ID from another source is a right-ID/wrong-label leak, distinct
+  // from (and easier to miss than) a wrong-ID bug. Clear label fields the
+  // Account left behind before checking any other source.
+  const staleAccountPronouns = canvas.studentPronouns
+  if (staleAccountPronouns) {
+    canvas = { ...canvas, studentPronouns: null }
+  }
+
   // Apply a resolver's outcome to the local canvas and commit it. Returns true
   // when resolution is settled (resolved, or terminal auth error).
   const apply = (r: ResolveResult): boolean => {
@@ -159,6 +212,15 @@ export async function resolveStudent(opts: {
       canvas = {
         ...canvas,
         studentId: r.studentId,
+        // studentName may fall back to whatever is already on `canvas` —
+        // that's safe ONLY because the two remaining sources of a pre-set
+        // name (preferredName, and this same resolver's own r.studentName)
+        // are both either explicitly display-only or from the same source
+        // that just resolved this studentId. An Account-sourced name would
+        // be the same leak as the pronouns above, but resolveFromAccount
+        // does not currently set studentName (only preferredName does,
+        // which is documented as identity-independent) — verified by
+        // reading resolveFromAccount, not assumed.
         studentName: r.studentName ?? canvas.studentName,
         ...(r.lastActivityAt !== undefined ? { lastActivityAt: r.lastActivityAt } : {}),
       }
