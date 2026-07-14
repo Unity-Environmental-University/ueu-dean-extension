@@ -31,3 +31,4 @@ dean-tools-v*.zip
 
 # Analysis scripts (local scratch)
 scripts/
+.edge/

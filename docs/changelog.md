@@ -2,6 +2,28 @@
 
 ---
 
+## 2026-07-14 (v0.4.6-beta)
+
+### What's fixed
+
+- **Wrong pronouns/labels appearing next to the right student.** A subtle leak in student lookup: when the Account page supplied a label (like pronouns) but couldn't identify the student, and a later source (enrollment or contact) then found the real student, the stale label from the first attempt could survive and describe someone else — right student ID, wrong words about them. Labels from a source that didn't resolve the student are now cleared before another source is checked. Both regression tests were verified to fail against the old code before the fix landed.
+
+- **Silent hang when student loading hit an error.** If anything threw partway through student resolution, the loading spinner could stay up forever with no message. Errors there now surface loudly instead of hanging.
+
+- **Navigation reload guard tightened.** Moving between records of different types with the same ID no longer skips a needed reload.
+
+### What's improved (under the hood)
+
+- A flaky test on the Account page case-count badge is now instrumented: the assertion is scoped to the badge itself (a stray digit elsewhere on the page can no longer collide), and any future recurrence dumps enough detail to diagnose it. The underlying flake was real but couldn't be reproduced; this makes the next occurrence legible rather than claiming a fix.
+- The open "should term average weight by credits?" question in course loading is answered in place: it's a per-term snapshot for the advisor view, deliberately equal-weighted, not a GPA proxy.
+- Stale type-import paths in test utilities (left over from the v0.4.5 reorg) corrected.
+
+### Known limitation (carried from v0.4.5)
+
+- CourseOffering pages still show "Roster mismatch: N students" for the full roster, pending verified SF schema (HEDA relationship prefix) from the org admin.
+
+---
+
 ## 2026-05-28 (v0.4.5-beta)
 
 ### What's fixed

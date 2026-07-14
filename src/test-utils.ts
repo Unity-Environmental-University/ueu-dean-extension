@@ -8,10 +8,10 @@
  */
 
 import { vi } from "vitest"
-import type { LoadCaseDeps, CasePatch } from "./content/case-types"
-import type { LoadAccountCasesDeps } from "./content/load-account-cases"
-import type { CaseListRecord } from "./content/case-helpers"
-import type { DiagEntry } from "./content/resolve"
+import type { LoadCaseDeps, CasePatch } from "./content/case/types"
+import type { LoadAccountCasesDeps } from "./content/loaders/account-cases"
+import type { CaseListRecord } from "./content/case/helpers"
+import type { DiagEntry } from "./content/sf/resolve"
 import fc from "fast-check"
 
 // ── Polyfill mock setup ──────────────────────────────────────────────────────
