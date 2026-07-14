@@ -545,6 +545,34 @@ footer {
 
 </div>
 
+<div class="page-header" id="firefox" style="padding-top: 48px;">
+  <div class="eyebrow">Firefox</div>
+  <h1>Firefox is<br>beta right now.</h1>
+  <p class="setup-line">A Firefox build exists and is tested, but there isn't a realistic way to install it permanently on a staff machine yet — Firefox requires signing (through Mozilla's add-on store, AMO) for an add-on to load permanently, and this extension isn't signed. Here's what's actually possible today.</p>
+</div>
+
+<div class="steps">
+
+  <div class="step">
+    <div class="step-number">&mdash;</div>
+    <div class="step-body">
+      <h2>Temporary load (lasts until you close Firefox)</h2>
+      <p>Download the <strong>Firefox</strong> zip from the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a> (it's the one named <span class="path">dean-tools-firefox-v0.4.6.zip</span>) and unzip it.</p>
+      <p>In Firefox, go to <span class="path">about:debugging#/runtime/this-firefox</span>, click <strong>Load Temporary Add-on</strong>, and select the <span class="path">manifest.json</span> file inside the unzipped folder.</p>
+      <div class="warn">This only lasts until Firefox restarts. There's no way around that without a signed build — it's a Firefox limitation, not a bug in Dean Tools. Reload it the same way each time you restart Firefox.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-number">&mdash;</div>
+    <div class="step-body">
+      <h2>Permanent install isn't realistic yet</h2>
+      <p>A signed, permanently-installable Firefox build (through AMO) isn't set up. If Firefox becomes the primary browser for deans, that's the next step — until then, Chrome is the supported path for day-to-day use.</p>
+    </div>
+  </div>
+
+</div>
+
 <footer>
   <div class="footer-inner">
     <span class="footer-credit">Built by Unity Environmental University</span>

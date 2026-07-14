@@ -20,7 +20,7 @@ function copyStatic(...dirs: string[]): Plugin {
 
 const browser = process.env.TARGET_BROWSER ?? "chrome"
 
-function browserManifest() {
+export function browserManifest() {
   const m = structuredClone(manifest) as Record<string, any>
 
   if (browser === "firefox") {

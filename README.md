@@ -12,6 +12,8 @@ When you're on a case, the student's Canvas grades are three tabs away. This get
 
 Download the latest release zip, unzip it, and follow the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html) to load it into Chrome.
 
+Firefox artifacts now ship as beta (temporary-load only, until a signed AMO build exists) — see the Firefox section of the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html#firefox).
+
 ## For developers
 
 ```bash
