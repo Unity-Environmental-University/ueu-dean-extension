@@ -1,6 +1,14 @@
 /**
  * Observer — the mycelium of the extension.
  *
+ * Telos: turn each page's field-resolution diagnostics into durable
+ *   rhizome-graph edges, so the institution accumulates knowledge of
+ *   which SF field-name variants are actually live — without any
+ *   individual extension user having to report that by hand.
+ * Arete: fire-and-forget by design (sendMessage().catch(() => {})) —
+ *   an observation that fails to land must never surface as a UI error
+ *   or block the caller; this channel is advisory, not load-bearing.
+ *
  * Watches field resolution and emits structured edges to the rhizome graph.
  * Does not touch UI state. Does not render anything.
  * Feeds the institution's memory of which SF fields are live.

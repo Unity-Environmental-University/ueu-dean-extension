@@ -1,6 +1,15 @@
 /**
  * case-student-resolution.ts — resolve a Canvas student ID for a case.
  *
+ * Telos: turn whatever the case page offers (account, enrollment,
+ *   contact, COP name) into one confirmed Canvas student identity —
+ *   or an explicit failure — so downstream Canvas lookups never guess.
+ * Arete: every resolver returns a discriminated result instead of
+ *   communicating through a side effect; a label sourced from an
+ *   unresolved candidate (e.g. Account pronouns) is cleared before a
+ *   different source resolves the ID, so a dean never sees a correct
+ *   ID paired with a label describing someone else.
+ *
  * Identity policy: the student is resolved STRICTLY from a declared Canvas
  * User ID, obtained one of three ways:
  *   - SF Account.Canvas_User_ID__pc

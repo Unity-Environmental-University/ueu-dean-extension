@@ -1,6 +1,15 @@
 /**
  * state.ts — shared reactive state for the dean's tool.
  *
+ * Telos: be the single object the overlay UI reads from and core.ts
+ *   writes to, so every feature's data (case, account, offering,
+ *   conversations) lives in one place with one notify path instead of
+ *   each component owning its own fetch-and-render cycle.
+ * Arete: navToken is the sole re-entrancy guard — applyPatch trusts
+ *   its caller to have already checked staleness before calling it, so
+ *   a stale patch is a caller bug, never something state.ts silently
+ *   tolerates by re-checking on its own.
+ *
  * Plain object with a listeners Set. Components subscribe via a version signal
  * bumped on state.notify(). No framework store — intentionally simple.
  */

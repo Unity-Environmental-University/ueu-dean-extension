@@ -1,6 +1,14 @@
 /**
  * Student courses — transforms Canvas API responses into term-grouped course views.
  *
+ * Telos: turn a flat Canvas course list into the term-grouped,
+ *   most-recent-first shape the Account view renders, with a per-term
+ *   snapshot score an advisor can read at a glance.
+ * Arete: termAverage is equal-weighted by design, not credit-weighted —
+ *   it answers "how is this student doing right now across what
+ *   they're taking," not a GPA proxy; every function stays pure so the
+ *   transform is trivially testable against fixture data.
+ *
  * Pure data layer. No side effects, no API calls, no DOM.
  */
 

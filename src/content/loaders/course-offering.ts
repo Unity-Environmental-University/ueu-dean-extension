@@ -1,6 +1,13 @@
 /**
  * load-course-offering.ts — data layer for the CourseOffering page.
  *
+ * Telos: give an instructor-facing roster view (grades, activity,
+ *   enrollment state) for a Course Offering, joining Canvas's live
+ *   gradebook onto Salesforce's enrollment records.
+ * Arete: the Canvas ↔ SF join is strictly by Canvas User ID — never
+ *   name or email — so an unmatched roster entry surfaces as a loud
+ *   per-student diagnostic and a rosterError, not a silent wrong pairing.
+ *
  * Fetches SF offering metadata, enrolled students via SOQL, and Canvas
  * roster with grades. Returns a CourseOfferingResult — never throws.
  *

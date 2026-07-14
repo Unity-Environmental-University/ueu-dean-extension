@@ -20,6 +20,19 @@ npm run dev       # development build with watch
 npm run build     # production build → dist/chrome/
 ```
 
+### Building from a fresh clone
+
+This repo depends on `@ueu/canvas-alkahest` and `alkahest-ts` via `file:../` paths in package.json. Before `npm install`, clone both as siblings of this repo:
+
+```
+some-dir/
+├── ueu-dean-extension/    (this repo)
+├── ueu-canvas-alkahest/
+└── alkahest-ts/
+```
+
+Without the siblings present, `npm run build` fails with a Rollup "failed to resolve import" error.
+
 Load the `dist/chrome/` folder as an unpacked extension in `chrome://extensions` with Developer mode on.
 
 Releases are tagged on `main`. To cut a new release, tag and push:

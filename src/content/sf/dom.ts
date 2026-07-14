@@ -1,6 +1,14 @@
 /**
  * Salesforce Lightning page DOM utilities.
  *
+ * Telos: read case data straight off the rendered Lightning DOM (not
+ *   the REST API) for the capture/diagnostic path, tolerating SF's
+ *   shadow-DOM component structure and label-text field layout.
+ * Arete: anonymize() runs before parsePage() returns — the student
+ *   name never crosses out of this file in the clear; only a one-way
+ *   hash token does, so correlation across cases is possible without
+ *   ever storing or transmitting the name itself.
+ *
  * Reads data from the current SF Lightning record page.
  * PII is hashed at the parse boundary — nothing downstream ever sees real names.
  */

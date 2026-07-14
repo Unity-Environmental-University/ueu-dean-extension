@@ -76,7 +76,9 @@ src/
 
 **HEDA managed package on this org.** SF objects in this codebase use the `hed__` prefix for the Higher Education Data Architecture package — e.g. `hed__Contact__c` (FK on CourseOfferingParticipant), `hed__Contact__r` (traversal), `hed__Course_Offering__c`, `hed__Term__c`, `hed__Term__r.Name`. Loaders that traverse relationships need the `hed__` prefix to match the org's schema. The case-loader's `pick(cop, "ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c")` pattern is the right defensive shape: try the HEDA name first, then standard fallbacks. When in doubt about a relationship name, check `field-observer` / `pick` patterns in case/load.ts or grep for prior known-working SOQL — do NOT guess.
 
-**Telos and Arete in file headers.** Most files in src/content/ now carry a top JSDoc block with three labeled lines: a one-line description (what it does), a Telos (what the file is for), and an Arete (what excellence at being this file looks like). The Arete can be aspirational — a file in known violation of its own arete is legible signal, not embarrassment (bridge.ts is the canonical example). Convention is documented in `~/repos/agent-frames/lings/hatchery-accounting.md` including the celebrated-suppression test ("is the failure hidden from a caller still listening?") and the cap-of-5 rule for directory-level Telos.
+**Telos and Arete in file headers.** Files in src/content/ carry a top JSDoc block with three labeled lines: a one-line description (what it does), a Telos (what the file is for), and an Arete (what excellence at being this file looks like). The Arete can be aspirational — a file in known violation of its own arete is legible signal, not embarrassment (bridge.ts is the canonical example). Convention is documented in `~/repos/agent-frames/lings/hatchery-accounting.md` including the celebrated-suppression test ("is the failure hidden from a caller still listening?") and the cap-of-5 rule for directory-level Telos.
+
+**Canvas host is a compile-time constant.** `CANVAS_HOST` in constants.ts and the manifest's `host_permissions` are both baked to `unity.instructure.com` by design, not configuration — this is a single-org internal tool.
 
 ## When Adding State
 
@@ -97,6 +99,8 @@ npm run dev       # watch mode
 npm run build     # production → dist/chrome/
 npm test          # vitest
 ```
+
+`@ueu/canvas-alkahest` and `alkahest-ts` are `file:../` deps — clone `ueu-canvas-alkahest` and `alkahest-ts` as siblings of this repo before `npm install`, or Rollup fails to resolve them.
 
 Load `dist/chrome/` as unpacked extension in chrome://extensions (Developer mode).
 

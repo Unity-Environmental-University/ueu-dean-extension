@@ -56,8 +56,12 @@ async function canvasFetch<T>(path: string): Promise<T> {
 }
 
 // ── Dep factories ────────────────────────────────────────────────────────────
+//
+// One factory (makeDeps) builds every dep any loader can ask for; each loader
+// gets a narrowed view via its own tiny wrapper below, so which deps a given
+// loader needs lives in ONE place per loader, not scattered as inline subsets.
 
-function makeCaseDeps(token: number) {
+function makeDeps(token: number) {
   return {
     getRecord,
     sfQuery,
@@ -73,6 +77,30 @@ function makeCaseDeps(token: number) {
   }
 }
 
+function makeCaseDeps(token: number) {
+  return makeDeps(token)
+}
+
+function makeCourseOfferingDeps(token: number) {
+  const { getRecord, sfQuery, canvasFetch, isStale } = makeDeps(token)
+  return { getRecord, sfQuery, canvasFetch, isStale }
+}
+
+function makeAccountDeps(token: number) {
+  const { getRecord, canvasFetch, isStale } = makeDeps(token)
+  return { getRecord, canvasFetch, isStale }
+}
+
+function makeAccountCasesDeps(token: number) {
+  const { sfQuery, isStale } = makeDeps(token)
+  return { sfQuery, isStale }
+}
+
+function makeMessagesDeps(token: number) {
+  const { canvasFetch, isStale } = makeDeps(token)
+  return { canvasFetch, isStale }
+}
+
 // ── Loader wrappers ──────────────────────────────────────────────────────────
 
 async function loadCaseWrapper(recordId: string, token: number) {
@@ -82,12 +110,7 @@ async function loadCaseWrapper(recordId: string, token: number) {
 
 async function loadCourseOffering(recordId: string, token: number) {
   // State already cleared by clearAllPageState() in doNavigate
-  const result = await loadCourseOfferingImpl(recordId, {
-    getRecord,
-    sfQuery,
-    canvasFetch,
-    isStale: () => stale(token),
-  })
+  const result = await loadCourseOfferingImpl(recordId, makeCourseOfferingDeps(token))
 
   if (stale(token)) return
 
@@ -141,33 +164,24 @@ async function loadAccount(recordId: string, token: number) {
   // State already cleared by clearAllPageState() in doNavigate
 
   // Fire case query in parallel with Canvas courses — it's SF-only, no Canvas needed
-  loadAccountCasesImpl(recordId, { sfQuery, isStale: () => stale(token) }).then(casesResult => {
+  loadAccountCasesImpl(recordId, makeAccountCasesDeps(token)).then(casesResult => {
     if (stale(token)) return
     state.accountCases = casesResult
     state.notify()
   })
 
-  const result = await loadAccountCourses(recordId, {
-    getRecord,
-    canvasFetch,
-    isStale: () => stale(token),
-  })
+  const result = await loadAccountCourses(recordId, makeAccountDeps(token))
 
   if (stale(token)) return
 
-  // If Canvas ID missing on first try, retry once after 2s — SF SPA pages sometimes
-  // settle the record data after initial render
+  // Retry exactly once, after 2s, on a missing-Canvas-ID result — SF SPA pages
+  // sometimes settle the record data after initial render.
   if (result.error === "no-canvas-id" && !stale(token)) {
     await new Promise(r => setTimeout(r, 2000))
     if (stale(token)) return
-    const retry = await loadAccountCourses(recordId, {
-      getRecord,
-      canvasFetch,
-      isStale: () => stale(token),
-    })
-    // Always surface the retry's diagnostics (whether it succeeded or failed) so the
-    // dean can see what the second attempt found. Previously only the successful path
-    // pushed retry.diagnostics; a second-failure silently discarded them.
+    const retry = await loadAccountCourses(recordId, makeAccountDeps(token))
+    // Both attempts' diagnostics must reach the dean, whether the retry
+    // succeeded or failed.
     if (!stale(token)) state.diagnostics.push(...retry.diagnostics)
     if (!stale(token) && retry.canvasUserId) {
       state.accountData = {
@@ -336,10 +350,9 @@ export async function loadConversations(
   state.conversationError = null
   state.notify()
 
-  const result = await loadCanvasConversations(studentCanvasId, instructorCanvasId, {
-    canvasFetch,
-    isStale: () => stale(token),
-  })
+  const result = await loadCanvasConversations(
+    studentCanvasId, instructorCanvasId, makeMessagesDeps(token),
+  )
 
   if (stale(token)) return
 
