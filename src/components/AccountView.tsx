@@ -4,7 +4,7 @@
  * Reads from state.accountData (populated by loadAccount in core.ts).
  */
 
-import { createSignal, createEffect, Show, For } from "solid-js"
+import { createSignal, createEffect, createMemo, Show, For } from "solid-js"
 import { loadConversations } from "../content/core"
 import { CANVAS_URL } from "../constants"
 import { isCurrentTerm, termAverage } from "../content/student-courses"
@@ -19,7 +19,7 @@ export function AccountView() {
   const [expandedCourse, setExpandedCourse] = createSignal<number | null>(null)
   const [casesExpanded, setCasesExpanded] = createSignal(false)
 
-  const accountData = get("accountData")
+  const accountData = createMemo(get("accountData"))
   const loading = get("loading")
   const error = get("error")
   const accountCases = get("accountCases")
@@ -27,12 +27,10 @@ export function AccountView() {
   const loadingConversations = get("loadingConversations")
   const conversationError = get("conversationError")
 
-  // Auto-select current term when data loads
+  // Default only when account data changes, so selecting All stays in effect.
   createEffect(() => {
-    const data = accountData()
-    if (!data || selectedTerm() !== null) return
-    const current = data.termGroups.find(t => isCurrentTerm(t))
-    if (current) setSelectedTerm(current.termId)
+    const current = accountData()?.termGroups.find(t => isCurrentTerm(t))
+    setSelectedTerm(current?.termId ?? null)
   })
 
   useSessionPoll(() => accountData()?.error === "canvas-session-required")
