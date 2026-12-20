@@ -54,6 +54,7 @@ export interface TermGroup {
   termId: number
   termName: string
   startAt: string | null
+  endAt?: string | null
   courses: CourseView[]
 }
 
@@ -95,6 +96,7 @@ export function groupByTerm(courses: CanvasCourse[]): TermGroup[] {
         termId,
         termName: course.term?.name ?? `Term ${termId}`,
         startAt: course.term?.start_at ?? null,
+        endAt: course.term?.end_at ?? null,
         courses: [toCourseView(course)],
       })
     }
@@ -120,8 +122,7 @@ export function groupByTerm(courses: CanvasCourse[]): TermGroup[] {
 export function isCurrentTerm(term: TermGroup, now: Date = new Date()): boolean {
   if (!term.startAt) return false
   const start = new Date(term.startAt)
-  // If term has started and either has no end or hasn't ended yet
-  return start <= now
+  return start <= now && (!term.endAt || now < new Date(term.endAt))
 }
 
 /** Most recent last_activity_at across all courses in all terms */
