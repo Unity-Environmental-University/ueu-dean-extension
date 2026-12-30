@@ -20,6 +20,10 @@ function copyStatic(...dirs: string[]): Plugin {
 
 const browser = process.env.TARGET_BROWSER ?? "chrome"
 
+if (browser !== "chrome" && browser !== "firefox") {
+  throw new Error("Use npm run build:local for the local Canvas preview.")
+}
+
 export function browserManifest() {
   const m = structuredClone(manifest) as Record<string, any>
 
@@ -42,6 +46,7 @@ export default defineConfig({
     outDir: `dist/${browser}`,
   },
   define: {
+    __LOCAL_CANVAS_URL__: "undefined",
     __SUPPORT_CANVAS_ID__: JSON.stringify(process.env.SUPPORT_CANVAS_ID ?? "13279328"),
     __FEEDBACK_EMAIL__: JSON.stringify(process.env.FEEDBACK_EMAIL ?? "hlarsson@unity.edu"),
     __BUILD_HASH__: JSON.stringify(new Date().toISOString().slice(0, 16)),

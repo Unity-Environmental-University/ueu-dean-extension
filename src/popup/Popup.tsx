@@ -1,7 +1,7 @@
 import { createSignal, createResource, For, Show } from "solid-js"
 import { fetchJson, fetchAllPages, type CourseData, type AccountData } from "@ueu/canvas-alkahest"
 
-import { CANVAS_URL } from "../constants"
+import { CANVAS_URL, LOCAL_PREVIEW } from "../constants"
 const CANVAS = CANVAS_URL
 const cfg = { baseUrl: CANVAS }
 
@@ -13,7 +13,7 @@ interface CanvasUser {
 }
 
 type SearchMode = "course" | "student" | "instructor"
-type SearchResult = { mode: SearchMode; courses: CourseData[]; people: CanvasUser[] }
+type SearchResult = { error?: string; mode: SearchMode; courses: CourseData[]; people: CanvasUser[] }
 
 /** Guess whether a query is a course code or a person name */
 function guessMode(query: string): SearchMode {
@@ -25,6 +25,8 @@ function guessMode(query: string): SearchMode {
 let cachedAccountId: number | null = null
 
 async function getAccountId(): Promise<number | null> {
+  // The local fixture has Site Admin first and courses in Unity Local Canvas (account 1).
+  if (LOCAL_PREVIEW) return 1
   if (cachedAccountId !== null) return cachedAccountId
   try {
     const accounts = await fetchJson<AccountData[]>(`/api/v1/accounts`, cfg)
@@ -35,11 +37,23 @@ async function getAccountId(): Promise<number | null> {
   return cachedAccountId
 }
 
+async function searchJson<T>(path: string): Promise<T> {
+  if (!LOCAL_PREVIEW) return fetchJson<T>(path, cfg)
+  const response = await fetch(CANVAS + path, {
+    credentials: "include", redirect: "error", signal: AbortSignal.timeout(10000),
+    headers: { Accept: "application/json" },
+  })
+  if (response.status === 401) throw new Error("Sign in to local Canvas in this browser, then retry.")
+  if (response.status === 403) throw new Error("Canvas denied access to this search.")
+  if (!response.ok) throw new Error("Local Canvas search failed.")
+  return response.json()
+}
+
 async function searchCourses(query: string): Promise<CourseData[]> {
   const accountId = await getAccountId()
   if (accountId) {
-    return fetchJson<CourseData[]>(
-      `/api/v1/accounts/${accountId}/courses?search_term=${encodeURIComponent(query)}&per_page=15`, cfg
+    return searchJson<CourseData[]>(
+      `/api/v1/accounts/${accountId}/courses?search_term=${encodeURIComponent(query)}&per_page=15`
     )
   }
   // Fallback: client-side filter
@@ -59,7 +73,7 @@ async function searchPeople(query: string, mode: "student" | "instructor"): Prom
     include: "email",
     enrollment_type: mode === "instructor" ? "teacher" : "student",
   })
-  return fetchJson<CanvasUser[]>(`/api/v1/accounts/${accountId}/users?${params}`, cfg)
+  return searchJson<CanvasUser[]>(`/api/v1/accounts/${accountId}/users?${params}`)
 }
 
 async function doSearch(query: string, mode: SearchMode): Promise<SearchResult> {
@@ -76,7 +90,14 @@ export function Popup() {
 
   const [results] = createResource(searchTrigger, async (trigger) => {
     if (!trigger) return null
-    return doSearch(trigger.q, trigger.m)
+    if (!LOCAL_PREVIEW) return doSearch(trigger.q, trigger.m)
+    try {
+      return await doSearch(trigger.q, trigger.m)
+    } catch (e) {
+      const error = e instanceof Error && e.name === "Error"
+        ? e.message : "Local Canvas unavailable. Check your session and try again."
+      return { mode: trigger.m, error, courses: [], people: [] }
+    }
   })
 
   function submit(overrideMode?: SearchMode) {
@@ -90,7 +111,7 @@ export function Popup() {
   function onInput(value: string) {
     setQuery(value)
     const q = value.trim()
-    if (q) setMode(guessMode(q))
+    if (!LOCAL_PREVIEW && q) setMode(guessMode(q))
   }
 
   function onSubmit(e: Event) {
@@ -112,6 +133,11 @@ export function Popup() {
 
   return (
     <div style={{ padding: "0.75rem", width: "420px", "font-family": "system-ui, sans-serif", "font-size": "13px" }}>
+      {LOCAL_PREVIEW && (
+        <div style={{ background: "#ffb629", color: "#182439", padding: "8px 10px", "border-radius": "5px", "margin-bottom": "10px" }}>
+          <strong>LOCAL DEV</strong> · Canvas only · <a style={{ color: "inherit" }} href={CANVAS} target="_blank" rel="noopener">{CANVAS}</a>
+        </div>
+      )}
       <form onSubmit={onSubmit} style={{ display: "flex", gap: "0.5rem" }}>
         <input
           autofocus
@@ -153,6 +179,10 @@ export function Popup() {
         </p>
       </Show>
 
+      {LOCAL_PREVIEW && <Show when={!results.loading && results()?.error}>
+        <p role="alert">{results()?.error}</p>
+      </Show>}
+
       {/* People results */}
       <Show when={(results()?.people.length ?? 0) > 0}>
         <ul style={{ margin: "0.5rem 0 0", padding: 0, "list-style": "none" }}>
@@ -193,7 +223,7 @@ export function Popup() {
         </ul>
       </Show>
 
-      <Show when={results() && (results()!.courses.length + results()!.people.length === 0) && searchTrigger()}>
+      <Show when={results() && !results()?.error && (results()!.courses.length + results()!.people.length === 0) && searchTrigger()}>
         <p style={{ margin: "0.5rem 0 0", color: "#888" }}>No results found</p>
       </Show>
     </div>
