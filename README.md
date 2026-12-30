@@ -20,6 +20,8 @@ A Salesforce roster warning means Dean Tools could not verify the full participa
 
 On a Case, check the participant and course if student links are withheld. Dean Tools does not infer the student from a requester, name or email. Opening messages requests that Canvas preserve unread state. **Copy diagnostic** and **Report issue** include only the build, error flag and counts. Leave names, IDs and grades out of feedback.
 
+In the popup, choose **Courses**, **Students** or **Instructors** before searching. Courses is the default. Typing a name, course code or email keeps your selection.
+
 ## For developers
 
 On a fresh clone, build the sibling dependencies and install the extension dependencies as described below first.

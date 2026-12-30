@@ -24,13 +24,6 @@ const placeholders: Record<SearchMode, string> = {
 }
 type SearchResult = { error?: string; mode: SearchMode; courses: CourseData[]; people: CanvasUser[] }
 
-/** Guess whether a query is a course code or a person name */
-function guessMode(query: string): SearchMode {
-  // Has digits → probably a course code (BIO101, ENV1001)
-  if (/\d/.test(query)) return "course"
-  return "student"
-}
-
 let cachedAccountId: number | null = null
 
 async function getAccountId(): Promise<number | null> {
@@ -73,7 +66,7 @@ async function searchCourses(query: string): Promise<CourseData[]> {
   ).slice(0, 15)
 }
 
-async function searchPeople(query: string, mode: "student" | "instructor"): Promise<CanvasUser[]> {
+async function searchPeople(query: string, mode: Exclude<SearchMode, "course">): Promise<CanvasUser[]> {
   const accountId = await getAccountId()
   if (!accountId) return []
   const params = new URLSearchParams({
@@ -109,18 +102,10 @@ export function Popup() {
     }
   })
 
-  function submit(overrideMode?: SearchMode) {
-    const text = query().trim()
-    if (!text) return
-    const searchMode = overrideMode ?? mode()
+  function submit(searchMode = mode()) {
     setMode(searchMode)
-    setSearchTrigger({ text, mode: searchMode })
-  }
-
-  function onInput(value: string) {
-    setQuery(value)
-    const text = value.trim()
-    if (!LOCAL_PREVIEW && text) setMode(guessMode(text))
+    const text = query().trim()
+    if (text) setSearchTrigger({ text, mode: searchMode })
   }
 
   function onSubmit(e: Event) {
@@ -153,7 +138,7 @@ export function Popup() {
           type="text"
           placeholder={placeholders[mode()]}
           value={query()}
-          onInput={(e) => onInput(e.currentTarget.value)}
+          onInput={(e) => setQuery(e.currentTarget.value)}
           style={{ flex: 1, padding: "0.4rem 0.5rem", border: "1px solid #ccc", "border-radius": "4px", "font-size": "13px" }}
         />
         <button type="submit" style={{ padding: "0.4rem 0.75rem", "border-radius": "4px", border: "1px solid #ccc", cursor: "pointer", "font-size": "13px" }}>
@@ -163,13 +148,13 @@ export function Popup() {
 
       {/* Mode chips */}
       <div style={{ display: "flex", gap: "0.3rem", "margin-top": "0.4rem" }}>
-        <button style={chipStyle(mode() === "course")} onClick={() => { setMode("course"); submit("course") }}>
+        <button style={chipStyle(mode() === "course")} onClick={() => submit("course")}>
           Courses
         </button>
-        <button style={chipStyle(mode() === "student")} onClick={() => { setMode("student"); submit("student") }}>
+        <button style={chipStyle(mode() === "student")} onClick={() => submit("student")}>
           Students
         </button>
-        <button style={chipStyle(mode() === "instructor")} onClick={() => { setMode("instructor"); submit("instructor") }}>
+        <button style={chipStyle(mode() === "instructor")} onClick={() => submit("instructor")}>
           Instructors
         </button>
       </div>
