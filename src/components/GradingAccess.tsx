@@ -1,6 +1,7 @@
 import { createSignal, For, onMount, onCleanup, Show } from "solid-js"
 import browser from "webextension-polyfill"
-import { tabHint, type Review } from "../grading"
+import { isRecord, isText } from "../values"
+import { tabHint, isReview, type Review, type Request } from "../grading"
 
 export function GradingAccess(props: { course: number; offeringId?: string }) {
   const [open, setOpen] = createSignal(false)
@@ -41,17 +42,18 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
     try {
       if (location.pathname !== page || course !== props.course || offeringId !== props.offeringId)
         throw new Error("Page changed. Reopen this course.")
-      const response = (await browser.runtime.sendMessage({
-        type: "grading-access",
-        input: {
-          course,
-          ...(offeringId ? { offeringId, origin: location.origin } : {}),
-          ...(save ? { review: review(), enrollment: Number(choice()), deadline: deadline() } : {}),
-        },
-      })) as { error?: string; receipt?: string; teachers?: unknown }
-      if (response.error) throw new Error(response.error)
-      if (response.receipt) setReceipt(response.receipt)
-      else if (response.teachers) setReview(response as Review)
+      const source = { course, ...(offeringId ? { offeringId, origin: location.origin } : {}) }
+      let input: Request = source
+      if (save) {
+        const previous = review()
+        const selected = teacher()
+        if (!previous || !selected) throw new Error("Review the instructor again.")
+        input = { ...source, review: previous, enrollment: selected.enrollment, deadline: deadline() }
+      }
+      const response: unknown = await browser.runtime.sendMessage({ type: "grading-access", input })
+      if (isRecord(response) && isText(response.error)) throw new Error(response.error)
+      if (save && isRecord(response) && isText(response.receipt)) setReceipt(response.receipt)
+      else if (!save && isReview(response) && response.course === course) setReview(response)
       else throw new Error("Unable to verify Canvas access.")
     } catch (e) {
       setError(
@@ -62,7 +64,10 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
       setBusy(false)
     }
   }
-  const hint = () => (!open() ? tabHint : !course ? "Missing Canvas course ID" : "")
+  function hint() {
+    if (!open()) return tabHint
+    return course ? "" : "Missing Canvas course ID"
+  }
   return (
     <div class="dean-access">
       <style>{`
@@ -95,13 +100,13 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
       >
         <h2>Extend grading access</h2>
         <Show when={!receipt() && !error() && review()}>
-          {(v) => (
+          {(summary) => (
             <>
               <p>
-                <strong>{v().name}</strong> · #{course}
+                <strong>{summary().name}</strong> · #{course}
               </p>
               <Show
-                when={v().teachers.length}
+                when={summary().teachers.length}
                 fallback={
                   <p>
                     No eligible existing teacher with verified expired access. Review term dates,
@@ -120,27 +125,27 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
                     }}
                   >
                     <option value="">Choose an instructor</option>
-                    <For each={v().teachers}>
-                      {(t) => (
-                        <option value={t.enrollment}>
-                          {t.name} (#{t.id}) · {t.source}
+                    <For each={summary().teachers}>
+                      {(candidate) => (
+                        <option value={candidate.enrollment}>
+                          {candidate.name} (#{candidate.id}) · {candidate.source}
                         </option>
                       )}
                     </For>
                   </select>
                 </label>
                 <Show when={teacher()}>
-                  {(t) => (
+                  {(selected) => (
                     <>
                       <p>
-                        {t().section ? "Reuse" : "Create"} instructor-only section
+                        {selected().section ? "Reuse" : "Create"} instructor-only section
                         <br />
-                        <strong>{t().target}</strong> {t().section ? "#" + t().section : ""}
+                        <strong>{selected().target}</strong> {selected().section ? "#" + selected().section : ""}
                       </p>
-                      <Show when={t().until}>
+                      <Show when={selected().until}>
                         <p>
                           Current deadline{" "}
-                          {new Date(t().until!).toLocaleString("en-US", { timeZone: v().zone })}
+                          {new Date(selected().until!).toLocaleString("en-US", { timeZone: summary().zone })}
                         </p>
                       </Show>
                       <label>
@@ -148,14 +153,14 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
                         <input
                           type="date"
                           disabled={busy()}
-                          min={v().today}
+                          min={summary().today}
                           value={deadline()}
                           onInput={(e) => setDeadline(e.currentTarget.value)}
                         />
                       </label>
                       <p>
-                        From {v().start} at midnight through {deadline() || "the selected date"} at 11:59
-                        PM ({v().zone}).
+                        From {summary().start} at midnight through {deadline() || "the selected date"} at 11:59
+                        PM ({summary().zone}).
                       </p>
                       <p>
                         Restores the existing Teacher role across this course. Student enrollments and

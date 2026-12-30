@@ -1,3 +1,4 @@
+import { isRecord } from "../values"
 import { courseIdFor, sameRecord } from "../content/identity"
 import type { Request } from "../grading"
 
@@ -17,8 +18,8 @@ export async function verifyOffering(
     return url.host
   }
   const host = await checkUrl()
-  const record = await read(host, "/sobjects/CourseOffering/" + offeringId) as Record<string,unknown>
-  if (typeof record.Id !== "string" || !sameRecord(record.Id, offeringId) ||
+  const record = await read(host, "/sobjects/CourseOffering/" + offeringId)
+  if (!isRecord(record) || typeof record.Id !== "string" || !sameRecord(record.Id, offeringId) ||
       courseIdFor(record) !== String(input.course)) throw changed
   await checkUrl()
 }

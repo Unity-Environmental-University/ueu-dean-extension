@@ -42,6 +42,7 @@ it("opens a review from the Settings sidebar without submitting an enrollment", 
     type === "grading-tab"
       ? true
       : {
+          actor: 12,
           course: 180,
           name: "Synthetic course",
           zone: "America/New_York",
@@ -51,6 +52,7 @@ it("opens a review from the Settings sidebar without submitting an enrollment", 
             {
               id: 32,
               enrollment: 94,
+              role: 4,
               name: "Lab teacher",
               source: "Original (#68)",
               target: "Instructor access · 180 · 32",

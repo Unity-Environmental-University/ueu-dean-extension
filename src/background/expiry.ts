@@ -9,7 +9,7 @@ export interface CourseDates extends Dates {
   restrict_enrollments_to_course_dates: boolean
 }
 
-interface SectionDates extends Dates {
+export interface SectionDates extends Dates {
   restrict_enrollments_to_section_dates: boolean | null
 }
 
@@ -35,7 +35,6 @@ export function accessExpired(course: CourseDates, source: SectionDates, term: T
   if (term.id !== course.enrollment_term_id || term.workflow_state !== "active" ||
       !term.overrides || typeof term.overrides !== "object" || Array.isArray(term.overrides)) return false
   const teacher = term.overrides.TeacherEnrollment
-  if ("TeacherEnrollment" in term.overrides && (!teacher || !("start_at" in Object(teacher)) || !("end_at" in Object(teacher)))) return false
   if (!ended({ start_at: teacher?.start_at ?? term.start_at, end_at: teacher?.end_at ?? term.end_at }, now)) return false
 
   // Even where a start is informational, never advance a future offering.

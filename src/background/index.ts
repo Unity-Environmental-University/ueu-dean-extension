@@ -1,16 +1,14 @@
-import type { Request } from "../grading"
+/**
+ * Background service worker.
+ * Telos: Route extension messages and proxy requests across Salesforce domains.
+ * Arete: Keep session cookie access in the worker.
+ */
+
+import { isRecord, isText } from "../values"
+import { isGradingRequest, type Request } from "../grading"
 import { verifyOffering } from "./offering"
 import { nextCanvasPath } from "../pagination"
 import { getPermissions } from "../content/permissions"
-/**
- * Background service worker.
- * Handles extension lifecycle, message routing, and SF API proxying.
- *
- * The SF REST API lives on *.my.salesforce.com while the Lightning UI
- * is on *.lightning.force.com. The background script can fetch cross-origin
- * thanks to host_permissions, and can read cookies for the API domain.
- */
-
 import browser from "webextension-polyfill"
 import { grading, hasCanvasTab } from "./grading"
 import { observe, query } from "./rhizome"
@@ -103,18 +101,37 @@ type Incoming = { type: "grading-access"; input: Request }
   | { type: "rhizome-query"; subject: string }
   | { type: "rhizome-observe" } & Parameters<typeof observe>[0]
 
-browser.runtime.onMessage.addListener((raw: unknown, _sender: browser.Runtime.MessageSender) => {
-  const message = raw as Incoming
+function isIncoming(value: unknown): value is Incoming {
+  if (!isRecord(value)) return false
+  switch (value.type) {
+    case "grading-access": return isGradingRequest(value.input)
+    case "grading-tab":
+    case "canvas-session-check": return true
+    case "sf-api": return isText(value.sfHost) && isText(value.path) && value.path.startsWith("/")
+    case "canvas-api": return isText(value.path) && value.path.startsWith("/api/v1/")
+    case "canvas-message": return isText(value.recipientId) && isText(value.subject) && isText(value.body)
+    case "rhizome-query": return isText(value.subject)
+    case "rhizome-observe":
+      return isText(value.subject) && isText(value.predicate) && isText(value.object) &&
+        (value.note === undefined || typeof value.note === "string") &&
+        (value.confidence === undefined || typeof value.confidence === "number") &&
+        (value.phase === undefined || value.phase === "volatile" || value.phase === "fluid" || value.phase === "salt")
+    default: return false
+  }
+}
+
+browser.runtime.onMessage.addListener((message: unknown, sender: browser.Runtime.MessageSender) => {
+  if (!isIncoming(message)) return
   if (message.type === "grading-tab") return hasCanvasTab()
   if (message.type === "grading-access") {
-    const url = new URL(_sender.tab?.url || "about:blank")
+    const url = new URL(sender.tab?.url || "about:blank")
     const settings = url.origin === CANVAS_URL &&
       Number(url.pathname.match(/^\/courses\/(\d+)\/(?:settings|details)\/?$/)?.[1]) === message.input?.course
     const offering = url.protocol === "https:" && /\.(salesforce|force)\.com$/.test(url.hostname) &&
       /^\/lightning\/r\/(CourseOffering|hed__Course_Offering__c)\/[a-zA-Z0-9]+\/view\/?$/.test(url.pathname)
     if (!settings && !offering) return Promise.resolve({ error: "Reopen the course and try again." })
-    const tabId = _sender.tab?.id
-    if (tabId == null || _sender.frameId !== 0) return Promise.resolve({ error: "Reopen this course." })
+    const tabId = sender.tab?.id
+    if (tabId == null || sender.frameId !== 0) return Promise.resolve({ error: "Reopen this course." })
     const current = async () => (await browser.tabs.get(tabId)).url
     const guard = async () => {
       if (offering) await verifyOffering(message.input, current, sfApiFetch)
@@ -125,22 +142,22 @@ browser.runtime.onMessage.addListener((raw: unknown, _sender: browser.Runtime.Me
     }))
   }
   if (message.type === "sf-api") {
-    const { sfHost, path } = message as { sfHost: string; path: string }
-    if (!_sender.tab?.url || new URL(_sender.tab.url).host !== sfHost ||
+    const { sfHost, path } = message
+    if (!sender.tab?.url || new URL(sender.tab.url).host !== sfHost ||
         !/\.(salesforce|force)\.com$/.test(sfHost)) return Promise.resolve({ error: "Check Salesforce origin" })
     return sfApiFetch(sfHost, path)
   }
 
   if (message.type === "canvas-api") {
-    const { path } = message as { path: string }
-    return getPermissions().then(p => {
-      if (!p.sfApi) throw new Error("Salesforce access revoked")
+    const { path } = message
+    return getPermissions().then(permissions => {
+      if (!permissions.sfApi) throw new Error("Salesforce access revoked")
       return canvasApiFetch(path)
     })
   }
 
   if (message.type === "canvas-message") {
-    const { recipientId, subject, body } = message as { recipientId: string; subject: string; body: string }
+    const { recipientId, subject, body } = message
     return canvasApiFetch("/api/v1/conversations", {
       method: "POST",
       body: { recipients: [recipientId], subject, body, group_conversation: false },
@@ -153,17 +170,14 @@ browser.runtime.onMessage.addListener((raw: unknown, _sender: browser.Runtime.Me
   }
 
   if (message.type === "rhizome-observe") {
-    const { subject, predicate, object, confidence, phase, note } = message as {
-      subject: string; predicate: string; object: string
-      confidence?: number; phase?: "volatile" | "fluid" | "salt"; note?: string
-    }
+    const { subject, predicate, object, confidence, phase, note } = message
     return observe({ subject, predicate, object, confidence, phase, note })
       .then(() => ({ ok: true }))
       .catch((e: unknown) => ({ ok: false, error: String(e) }))
   }
 
   if (message.type === "rhizome-query") {
-    const { subject } = message as { subject: string }
+    const { subject } = message
     return query(subject)
       .then(edges => ({ ok: true, edges }))
       .catch((e: unknown) => ({ ok: false, error: String(e), edges: [] }))

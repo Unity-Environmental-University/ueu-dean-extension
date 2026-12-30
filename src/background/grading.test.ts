@@ -1,3 +1,4 @@
+import fc from "fast-check"
 import { beforeEach, expect, it, vi } from "vitest"
 import { grading, hasCanvasTab } from "./grading"
 import { CANVAS_URL } from "../constants"
@@ -165,5 +166,22 @@ it("requires permission to see teacher overrides", async () => {
   const review = await read()
   delete term.overrides
   await expect(save(undefined, review)).rejects.toThrow(/manually/)
+  expect(writes).toEqual([])
+})
+
+it("rejects every changed teacher role before writing", async () => {
+  const review = await read()
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 9999 }).filter(role => role !== user.role_id),
+    async role => {
+      teacher.role_id = role
+      await expect(save(undefined, review)).rejects.toThrow(/changed/)
+      expect(writes).toEqual([])
+    }), { seed: 84601, numRuns: 25 })
+})
+
+it("rejects malformed roster identities even when confirmation is otherwise valid", async () => {
+  const review = await read()
+  Object.assign(teacher, { user: { id: 99, name: "Someone else" } })
+  await expect(save(undefined, review)).rejects.toThrow(/roster/)
   expect(writes).toEqual([])
 })
