@@ -78,6 +78,28 @@ describe("AccountView", () => {
     return render(() => <AccountView />)
   }
 
+  it("keeps All selected through unrelated updates and resets on account change", async () => {
+    const current = { termId: 1, termName: "Spring", startAt: "2020-01-01", courses: [] }
+    const prior = { termId: 2, termName: "Fall", startAt: "2019-09-01", endAt: "2019-12-31", courses: [] }
+    const account = {
+      accountName: "Example", canvasUserId: "1", termGroups: [current, prior],
+      lastActivityAt: null, error: null,
+    }
+    setState({ accountData: account })
+    const { container, unmount } = await renderAccountView()
+
+    expect(container.querySelectorAll(".ueu-term-group")).toHaveLength(1)
+    screen.getByText("All").click()
+    setState({ loadingConversations: true })
+    expect(container.querySelectorAll(".ueu-term-group")).toHaveLength(2)
+    expect(container.querySelectorAll(".ueu-term-current")).toHaveLength(1)
+
+    setState({ accountData: { ...account, canvasUserId: "2", termGroups: [prior] } })
+    expect(container.querySelector(".ueu-term-name")?.textContent).toBe("Fall")
+    expect(container.querySelector(".ueu-term-current")).toBeNull()
+    unmount()
+  })
+
   // Property: case signal badge shows iff openCount > 0
   describe("prop: case signal visibility tracks openCount", () => {
     it("shows badge when openCount > 0, hides when 0", async () => {

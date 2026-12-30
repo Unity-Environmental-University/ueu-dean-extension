@@ -156,6 +156,18 @@ describe("groupByTerm", () => {
 // --- isCurrentTerm ---
 
 describe("isCurrentTerm", () => {
+  it("stops marking a grouped Canvas term current when it ends", () => {
+    const term = {
+      id: 10, name: "Fall", start_at: "2025-09-01T00:00:00Z", end_at: "2025-12-20T00:00:00Z",
+    }
+    const [group] = groupByTerm([{
+      id: 1, name: "Intro", course_code: "BIO 101", enrollment_term_id: term.id, term,
+    }])
+    expect(isCurrentTerm(group, new Date(term.start_at))).toBe(true)
+    expect(isCurrentTerm(group, new Date(term.end_at))).toBe(false)
+    expect(isCurrentTerm(group, new Date("2026-01-31"))).toBe(false)
+  })
+
   it("returns true for a term that has started", () => {
     const term: TermGroup = {
       termId: 1,
