@@ -1,22 +1,8 @@
 /**
- * Content-script side of the page bridge.
- *
- * Telos: let the extension read fields from the host page's JS context
- *   (Salesforce LWC state) without coupling content-script code to the
- *   page's own globals.
- * Arete: transport failures are *distinguishable* from genuine empties.
- *   Right now they are NOT — request() returns []/{}/null on a 3s
- *   timeout with no signal to the caller, which is algedonic suppression
- *   dressed as resilience. The honest virtue would be: a timeout returns
- *   a discriminable value (e.g. {kind:"timeout"}) so callers can decide
- *   whether to retry, warn the user, or proceed. Until that's wired,
- *   this file is in known violation of its own arete — flagged for a
- *   future zergling, not a drone.
- *
- * Injects page-bridge.ts into the page context and provides
- * a promise-based API for the rest of the extension to use.
+ * Page bridge for Salesforce fields.
+ * Telos: Read field values across the isolated script boundary.
+ * Arete: Match replies by type. Callers must serialize requests of the same type.
  */
-
 import browser from "webextension-polyfill"
 
 const CHANNEL = "ueu-dean-tools"
@@ -42,15 +28,16 @@ window.addEventListener("message", (event) => {
   }
 })
 
-async function request<T>(action: string, extra?: Record<string, any>): Promise<T> {
+const responses = {
+  "capture-labels": { type: "labels", empty: () => [] },
+  "read-all-fields": { type: "all-fields", empty: () => ({}) },
+  "read-field": { type: "field", empty: () => null },
+}
+
+async function request<T>(action: keyof typeof responses, extra?: Record<string, string>): Promise<T> {
   await ensureBridge()
   return new Promise((resolve) => {
-    // Map action to response type
-    const responseType =
-      action === "capture-labels" ? "labels" :
-      action === "read-all-fields" ? "all-fields" :
-      action === "read-field" ? "field" : action
-
+    const { type: responseType, empty } = responses[action]
     pending.set(responseType, resolve)
     window.postMessage({ channel: CHANNEL, action, ...extra }, "*")
 
@@ -58,15 +45,12 @@ async function request<T>(action: string, extra?: Record<string, any>): Promise<
     setTimeout(() => {
       if (pending.has(responseType)) {
         pending.delete(responseType)
-        resolve((action === "capture-labels" ? [] : action === "read-all-fields" ? {} : null) as T)
+        resolve(empty() as T)
       }
     }, 3000)
   })
 }
-//Can we move this with other exports, expectially because it's declared AFTER and can we just export x as y do avoid function overhead?
-export function injectBridge() {
-  inject()
-}
+
 function inject(): Promise<void> {
   return new Promise((resolve) => {
     // If already ready, resolve immediately
@@ -91,6 +75,8 @@ function inject(): Promise<void> {
 async function ensureBridge() {
   if (!bridgeReady) await inject()
 }
+
+export { inject as injectBridge }
 
 export function captureLabels(): Promise<string[]> {
   return request<string[]>("capture-labels")

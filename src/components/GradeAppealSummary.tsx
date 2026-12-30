@@ -6,25 +6,25 @@ import { Show } from "solid-js"
 import type { GradeAppealState } from "../content/case/types"
 
 export function GradeAppealSummary(props: { gradeAppeal: GradeAppealState }) {
-  const g = props.gradeAppeal
+  const appeal = props.gradeAppeal
   return (
     <article>
       <h3 class="ueu-label">Grade Appeal</h3>
       <dl class="ueu-case-fields">
-        <Show when={g.courseOfferingName}>
-          <dt>Course</dt><dd>{g.courseOfferingName}</dd>
+        <Show when={appeal.courseOfferingName}>
+          <dt>Course</dt><dd>{appeal.courseOfferingName}</dd>
         </Show>
-        <Show when={g.currentGrade}>
-          <dt>Current Grade</dt><dd>{g.currentGrade}</dd>
+        <Show when={appeal.currentGrade}>
+          <dt>Current Grade</dt><dd>{appeal.currentGrade}</dd>
         </Show>
-        <Show when={g.changedGrade}>
-          <dt>Changed To</dt><dd>{g.changedGrade}</dd>
+        <Show when={appeal.changedGrade}>
+          <dt>Changed To</dt><dd>{appeal.changedGrade}</dd>
         </Show>
-        <Show when={g.decisionStatus}>
-          <dt>Decision</dt><dd>{g.decisionStatus}</dd>
+        <Show when={appeal.decisionStatus}>
+          <dt>Decision</dt><dd>{appeal.decisionStatus}</dd>
         </Show>
-        <Show when={g.instructor}>
-          <dt>Instructor</dt><dd>{g.instructor}</dd>
+        <Show when={appeal.instructor}>
+          <dt>Instructor</dt><dd>{appeal.instructor}</dd>
         </Show>
       </dl>
     </article>

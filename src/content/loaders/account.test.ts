@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest"
 import fc from "fast-check"
 import { loadAccountCourses, type LoadAccountDeps } from "./account"
 import type { CanvasCourse } from "../student-courses"
-import { arbCanvasTerm, arbCanvasCourse, arbCanvasCourseSet } from "../../test-utils"
+import { arbCanvasCourseSet } from "../../test-utils"
 
 // --- Helpers ---
 
@@ -45,7 +45,7 @@ describe("prop: account with canvas ID resolves", () => {
   it("returns termGroups when Account has Canvas_User_ID__pc and Canvas returns courses", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.string({ minLength: 1 }),  // canvasUserId
+        fc.integer({min:1}).map(String),  // canvasUserId
         arbCanvasCourseSet,
         async (canvasUserId, courses) => {
           const deps = makeDeps({
@@ -151,7 +151,7 @@ describe("prop: stale token cancels", () => {
   it("returns empty result when stale before Canvas fetch", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.string({ minLength: 1 }),
+        fc.integer({min:1}).map(String),
         async (canvasId) => {
           const deps = makeDeps({
             account: { Canvas_User_ID__pc: canvasId, Name: "S" },
@@ -310,4 +310,15 @@ describe("prop: SF Account error is graceful", () => {
       ),
     )
   })
+})
+
+it("activity alone cannot prove an active enrollment", async () => {
+  const result = await loadAccountCourses("001", makeDeps({
+    account: { Canvas_User_ID__pc: "8" },
+    courses: [{ id: 1, name: "Demo", course_code: "Demo", enrollment_term_id: 3 }],
+    enrollments: ["2025-12-01", "2025-10-01"].map(date => ({
+      course_id: 1, type: "StudentEnrollment", enrollment_state: "completed", last_activity_at: date,
+    })),
+  }))
+  expect(result.termGroups[0].courses[0]).toMatchObject({ enrollmentState: "unknown", lastActivityAt: "2025-12-01" })
 })

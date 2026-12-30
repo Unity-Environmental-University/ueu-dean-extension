@@ -1,15 +1,5 @@
 // @vitest-environment node
-/**
- * Manifest path safety net.
- *
- * Telos: catch a reorg that moves a file referenced by a runtime string
- *   path — manifest.json paths, browser.runtime.getURL(...) strings.
- *   tsc cannot see these; they resolve at extension-load time, and a
- *   broken path fails silently (the bridge just never injects).
- * Arete: when this fails, the message says exactly which path is dead.
- *   No riddles — the test exists because the failure-mode it covers is
- *   silent at every other layer of the stack.
- */
+/** Check paths resolved by the browser at runtime, where TypeScript cannot catch moved files. */
 import { describe, it, expect } from "vitest"
 import { readFileSync, existsSync } from "node:fs"
 import { resolve } from "node:path"

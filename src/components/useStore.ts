@@ -1,16 +1,4 @@
-/**
- * useStore — reactive accessor factory for the shared state object.
- *
- * Subscribes to state.listeners on mount, cleans up on unmount,
- * and returns a `get` function that creates reactive accessors
- * for any state field.
- *
- * Usage:
- *   const get = useStore()
- *   const loading = get("loading")
- *   // loading() is reactive — re-reads state.loading on each notify()
- */
-
+/** A notification invalidates every accessor created by this subscription. */
 import { createSignal, createEffect, onCleanup } from "solid-js"
 import browser from "webextension-polyfill"
 import { state, refresh } from "../content/core"

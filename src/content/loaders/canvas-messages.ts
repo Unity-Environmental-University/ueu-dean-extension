@@ -1,20 +1,8 @@
 /**
- * load-canvas-messages.ts — Canvas conversations loader.
- *
- * Telos: surface the Canvas conversation thread between a student and
- *   (optionally) a specific instructor, masquerading as the student so
- *   a dean reviewing a case can read the actual exchange without
- *   leaving the case page.
- * Arete: a 401/403 is reported as "no-permission" — a distinct,
- *   actionable signal — rather than folded into the generic error
- *   string; a per-conversation detail fetch failure degrades to the
- *   list-level summary instead of dropping the conversation entirely.
- *
- * Probes masquerade permission and fetches conversations between
- * a student and an optional instructor (or the student's full inbox).
- * Pure async with injected deps — never touches state directly.
+ * Canvas conversations viewed as the student.
+ * Telos: Show the inbox or messages with a specific instructor.
+ * Arete: Request details without marking messages read and retain the summary if details fail.
  */
-
 export interface CanvasConversationMessage {
   id: number
   created_at: string
@@ -63,20 +51,22 @@ export async function loadCanvasConversations(
 
     // Fetch full messages for up to 5 conversations
     const conversations: CanvasConversation[] = []
+    let incomplete = false
     for (const item of list.slice(0, 5)) {
       if (deps.isStale()) break
       try {
         const detail = await deps.canvasFetch<CanvasConversation>(
-          `/api/v1/conversations/${item.id}?as_user_id=${studentCanvasId}`
+          `/api/v1/conversations/${item.id}?as_user_id=${studentCanvasId}&auto_mark_as_read=false`
         )
         conversations.push(detail)
       } catch {
+        incomplete = true
         // Fallback: include conversation without messages
         conversations.push({ ...item, messages: [] })
       }
     }
 
-    return { conversations, error: null }
+    return { conversations, error: incomplete ? "Some conversation details are unavailable." : null }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if (msg.includes("401") || msg.includes("403")) {

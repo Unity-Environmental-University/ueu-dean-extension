@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest"
-import fc from "fast-check"
 import { loadCanvasConversations, type LoadMessagesDeps } from "./canvas-messages"
 
 function makeDeps(overrides: Partial<{
@@ -103,6 +102,24 @@ describe("loadCanvasConversations", () => {
     const result = await loadCanvasConversations("42", null, deps)
 
     expect(result.conversations).toHaveLength(1)
+    expect(result.error).toContain("unavailable")
     expect(result.conversations[0].messages).toEqual([])  // fallback
   })
+})
+
+it("keeps all five unread conversations unread when viewed as the student", async () => {
+  const unread = new Set([1, 2, 3, 4, 5])
+  const paths: string[] = []
+  await loadCanvasConversations("8", "9", {
+    isStale: () => false,
+    canvasFetch: async <T>(path: string) => {
+      const url = new URL(path, "https://canvas.invalid")
+      if (url.pathname.endsWith("/conversations")) return [...unread].map(id => ({ id })) as T
+      paths.push(path)
+      if (url.searchParams.get("auto_mark_as_read") !== "false") unread.delete(Number(url.pathname.split("/").pop()))
+      return {} as T
+    },
+  })
+  expect(paths).toHaveLength(5)
+  expect(unread.size).toBe(5)
 })

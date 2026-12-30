@@ -2,7 +2,6 @@
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
 import {
-  resolveFromAccount,
   resolveStudentFromEnrollment,
   resolveStudentFromContact,
   resolveStudent,
@@ -20,46 +19,46 @@ function baseCanvas(courseId = "100"): CanvasState {
   }
 }
 
-// ── resolveFromAccount ───────────────────────────────────────────────────────
+// ── Account evidence ───────────────────────────────────────────────────────
 
-describe("resolveFromAccount", () => {
+describe("Account evidence", () => {
   it("prop: account with Canvas_User_ID__pc sets studentId", async () => {
     await fc.assert(fc.asyncProperty(
-      fc.stringMatching(/^[0-9]{1,10}$/),
+      fc.stringMatching(/^[1-9][0-9]{0,9}$/),
       async (canvasId) => {
         const { deps } = makeTestCaseDeps({
           records: { Account: { Canvas_User_ID__pc: canvasId, Name: "Test" } },
         })
-        const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
+        const result = await resolveStudent({accountId:"001TEST",canvas:baseCanvas()}, deps)
         expect(result?.studentId).toBe(canvasId)
       }
     ), { numRuns: 20 })
   })
 
-  it("prop: account with Gender_Identity__c sets studentPronouns", async () => {
+  it("prop: account with PersonPronouns sets studentPronouns", async () => {
     await fc.assert(fc.asyncProperty(
       fc.constantFrom("she/her", "he/him", "they/them"),
       async (pronouns) => {
         const { deps } = makeTestCaseDeps({
-          records: { Account: { Canvas_User_ID__pc: "123", Gender_Identity__c: pronouns } },
+          records: { Account: { Canvas_User_ID__pc: "123", PersonPronouns: pronouns } },
         })
-        const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
+        const result = await resolveStudent({accountId:"001TEST",canvas:baseCanvas()}, deps)
         expect(result?.studentPronouns).toBe(pronouns)
       }
     ), { numRuns: 5 })
   })
 
-  it("account without Canvas ID returns canvas unchanged", async () => {
+  it("account without Canvas ID withholds identity", async () => {
     const { deps } = makeTestCaseDeps({ records: { Account: { Name: "No Canvas" } } })
-    const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
-    expect(result?.studentId).toBeNull()
+    const result = await resolveStudent({accountId:"001TEST",canvas:baseCanvas()}, deps)
+    expect(result).toBeNull()
   })
 
-  it("account fetch error returns canvas unchanged, does not throw", async () => {
+  it("account fetch error withholds identity, does not throw", async () => {
     const { deps } = makeTestCaseDeps()
     deps.getRecord = async () => { throw new Error("network error") }
-    const result = await resolveFromAccount("001TEST", baseCanvas(), deps)
-    expect(result).toBeDefined()
+    const result = await resolveStudent({accountId:"001TEST",canvas:baseCanvas()}, deps)
+    expect(result).toBeNull()
   })
 })
 
@@ -68,30 +67,30 @@ describe("resolveFromAccount", () => {
 describe("resolveStudentFromEnrollment", () => {
   it("enrollment found → kind:resolved with student data", async () => {
     const { deps } = makeTestCaseDeps({
-      canvasResults: [[{ id: 1, user_id: 42, user: { name: "Student A" } }]],
+      canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 42, user: { name: "Student A" } }]],
     })
-    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    const r = await resolveStudentFromEnrollment("1", baseCanvas(), deps)
     expect(r).toMatchObject({ kind: "resolved", studentId: "42", studentName: "Student A" })
   })
 
   it("empty enrollment result → kind:empty (no fallback, caller checks other sources)", async () => {
     const { deps } = makeTestCaseDeps({ canvasResults: [[]] })
-    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    const r = await resolveStudentFromEnrollment("1", baseCanvas(), deps)
     expect(r).toEqual({ kind: "empty" })
   })
 
   it("Canvas 401 → kind:auth", async () => {
     const { deps } = makeTestCaseDeps()
     deps.canvasFetch = async () => { throw new Error("Canvas API 401: Unauthorized") }
-    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
+    const r = await resolveStudentFromEnrollment("1", baseCanvas(), deps)
     expect(r).toEqual({ kind: "auth" })
   })
 
-  it("non-401 error → kind:empty (no email fallback)", async () => {
+  it("non-401 error → kind:unavailable (no email fallback)", async () => {
     const { deps } = makeTestCaseDeps()
     deps.canvasFetch = async () => { throw new Error("Canvas API 500: Server Error") }
-    const r = await resolveStudentFromEnrollment("ENR001", baseCanvas(), deps)
-    expect(r).toEqual({ kind: "empty" })
+    const r = await resolveStudentFromEnrollment("1", baseCanvas(), deps)
+    expect(r).toEqual({ kind: "unavailable" })
   })
 })
 
@@ -114,23 +113,23 @@ describe("resolveStudentFromContact", () => {
     expect(r).toEqual({ kind: "empty" })
   })
 
-  it("contact fetch error → kind:empty, does not throw", async () => {
+  it("contact fetch error → kind:unavailable, does not throw", async () => {
     const { deps } = makeTestCaseDeps()
     deps.getRecord = async () => { throw new Error("Contact not found") }
     const r = await resolveStudentFromContact("003TEST", deps)
-    expect(r).toEqual({ kind: "empty" })
+    expect(r).toEqual({ kind: "unavailable" })
   })
 })
 
 // ── resolveStudent (orchestrator) ────────────────────────────────────────────
 
 describe("resolveStudent", () => {
-  it("account has Canvas ID → resolves immediately, no further lookups", async () => {
+  it("account alone can resolve a Canvas ID", async () => {
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Canvas_User_ID__pc: "42", Name: "Quick Resolve" } },
     })
     await resolveStudent({
-      accountId: "001TEST", contactId: "003TEST", enrollmentId: "ENR001", canvas: baseCanvas(),
+      accountId: "001TEST", canvas: baseCanvas(),
     }, deps)
 
     const lastLoading = patches.filter(p => "loadingStudent" in p).pop()
@@ -138,24 +137,24 @@ describe("resolveStudent", () => {
     expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "42")).toBeDefined()
   })
 
-  it("account miss → enrollment resolves", async () => {
+  it("an unverified account blocks enrollment actions", async () => {
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Name: "No Canvas" } },
-      canvasResults: [[{ id: 1, user_id: 55, user: { name: "Enrollment Student" } }]],
+      canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 55, user: { name: "Enrollment Student" } }]],
     })
-    await resolveStudent({ accountId: "001TEST", enrollmentId: "ENR001", canvas: baseCanvas() }, deps)
-    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "55")).toBeDefined()
+    await resolveStudent({ accountId: "001TEST", enrollmentId: "1", canvas: baseCanvas() }, deps)
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "55")).toBeUndefined()
   })
 
-  it("account miss, enrollment empty → contact resolves", async () => {
+  it("missing declared enrollment blocks Contact fallback", async () => {
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Name: "No Canvas" }, Contact: { Canvas_User_ID__c: "77", Name: "Contact Student" } },
       canvasResults: [[]],  // enrollment empty
     })
     await resolveStudent({
-      accountId: "001TEST", enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas(),
+      accountId: "001TEST", enrollmentId: "1", contactId: "003TEST", canvas: baseCanvas(),
     }, deps)
-    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "77")).toBeDefined()
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "77")).toBeUndefined()
   })
 
   it("no declared Canvas ID anywhere → fails LOUD, never guesses", async () => {
@@ -164,7 +163,7 @@ describe("resolveStudent", () => {
       canvasResults: [[]],  // enrollment empty
     })
     await resolveStudent({
-      accountId: "001TEST", enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas(),
+      accountId: "001TEST", enrollmentId: "1", contactId: "003TEST", canvas: baseCanvas(),
     }, deps)
 
     const errorPatch = patches.find(p =>
@@ -179,7 +178,7 @@ describe("resolveStudent", () => {
       records: { Contact: { Canvas_User_ID__c: "999" } },  // would resolve if reached
     })
     deps.canvasFetch = async () => { throw new Error("Canvas API 401: Unauthorized") }
-    await resolveStudent({ enrollmentId: "ENR001", contactId: "003TEST", canvas: baseCanvas() }, deps)
+    await resolveStudent({ enrollmentId: "1", contactId: "003TEST", canvas: baseCanvas() }, deps)
 
     expect(patches.find(p => p.studentError === "canvas-session-required")).toBeDefined()
     // auth is terminal — contact (id 999) must NOT have been used
@@ -197,63 +196,30 @@ describe("resolveStudent", () => {
     expect(lastLoading?.loadingStudent).toBe(false)
   })
 
-  it("preferredName is kept as a display label only, never resolves identity", async () => {
+  it("unverified preferred name is withheld", async () => {
     // No declared Canvas ID — preferredName must NOT rescue resolution.
     const { deps, patches } = makeTestCaseDeps({ records: { Account: { Name: "No Canvas" } } })
     await resolveStudent({ preferredName: "Preferred Name", accountId: "001TEST", canvas: baseCanvas() }, deps)
 
-    // name shows up as a label...
-    expect(patches.find(p => "canvas" in p && p.canvas?.studentName === "Preferred Name")).toBeDefined()
+    // No unverified name is published.
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentName === "Preferred Name")).toBeUndefined()
     // ...but the case still fails loud, with no studentId
     expect(patches.find(p =>
       typeof p.studentError === "string" && p.studentError.includes("could not be confirmed"))).toBeDefined()
     expect(patches.find(p => "canvas" in p && p.canvas?.studentId)).toBeUndefined()
   })
 
-  it("account resolves pronouns but not ID, enrollment later resolves ID: final label must come from the SAME source as the ID, never carried over from Account", async () => {
-    // Synthetic scenario from the 2026-07-08 clearness-committee sitting
-    // (docs/committees/2026-07-08-wrong-student-bridge-core-resolution-load.md,
-    // finding #1): Account resolution can set studentPronouns/studentName
-    // while leaving studentId null, then a LATER source (enrollment) resolves
-    // the actual studentId. If the SF data is internally inconsistent, the
-    // dean would see a correct Canvas ID/link paired with a stale label from
-    // a different, unresolved source — right ID, wrong label. No FERPA data;
-    // "Account Pronouns" and "Enrollment Name" below are synthetic markers,
-    // not real values, chosen to make a cross-source leak obvious if present.
+  it("an account without a Canvas ID cannot contribute a label or be combined with an enrollment", async () => {
     const { deps, patches } = makeTestCaseDeps({
-      records: {
-        // Account has NO Canvas_User_ID__pc (so it can't resolve studentId)
-        // but DOES carry a gender-identity/pronouns field — resolveFromAccount
-        // sets studentPronouns unconditionally even when studentId stays null.
-        Account: { Gender_Identity__c: "Account Pronouns (unresolved source)" },
-      },
-      canvasResults: [[{ id: 1, user_id: 999, user: { name: "Enrollment Name (resolved source)" } }]],
+      records: { Account: { PersonPronouns: "Unverified account" } },
+      canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 999, user: { name: "Other student" } }]],
     })
-    await resolveStudent({
-      accountId: "001TEST", enrollmentId: "ENR001", canvas: baseCanvas(),
-    }, deps)
-
-    const finalCanvasPatch = patches.filter(p => "canvas" in p).pop()
-    expect(finalCanvasPatch?.canvas?.studentId).toBe("999")
-    // The name must come from the source that resolved the ID (enrollment),
-    // not be silently absent-of-conflict because Account's studentPronouns
-    // happened not to collide with a name field. Pronouns from the
-    // unresolved Account source must not survive into the final patch either.
-    expect(finalCanvasPatch?.canvas?.studentName).toBe("Enrollment Name (resolved source)")
-    expect(finalCanvasPatch?.canvas?.studentPronouns).toBeFalsy()
+    await resolveStudent({ accountId: "001TEST", enrollmentId: "1", canvas: baseCanvas() }, deps)
+    expect(patches.some(p => p.canvas?.studentId || p.canvas?.studentPronouns || p.canvas?.studentName)).toBe(false)
+    expect(patches.at(-1)?.studentError).toContain("missing Salesforce")
   })
 
   it("unexpected throw from orchestration itself (not a resolver) fails loud rather than hanging loadingStudent forever", async () => {
-    // Every individual resolver (resolveFromAccount, resolveStudentFromEnrollment,
-    // resolveStudentFromContact) already catches its own errors internally —
-    // this test is specifically NOT about those; a throw inside one of them
-    // is absorbed by that resolver's own catch and never reaches here. It
-    // targets the orchestration logic in resolveStudent itself, which had no
-    // try/catch before this fix: simulate a defect there by making
-    // deps.onUpdate throw on its very FIRST call — the
-    // `{ loadingStudent: true, studentError: null }` write that happens
-    // directly in resolveStudentInner's own body, before any resolver runs —
-    // a stand-in for any future bug in the orchestration code itself.
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Canvas_User_ID__pc: "1" } },
     })
@@ -268,7 +234,7 @@ describe("resolveStudent", () => {
 
     const lastLoading = patches.filter(p => "loadingStudent" in p).pop()
     expect(lastLoading?.loadingStudent).toBe(false)
-    const errorPatch = patches.find(p => p.studentError === "Student identity resolution failed unexpectedly")
+    const errorPatch = patches.find(p => p.studentError === "Student identity could not be confirmed — lookup failed unexpectedly")
     expect(errorPatch).toBeDefined()
   })
 
@@ -282,8 +248,8 @@ describe("resolveStudent", () => {
 
         const studentOpts: Record<string, unknown> = { canvas: baseCanvas() }
         if (path === "account") studentOpts.accountId = "001T"
-        if (path === "enrollment") { studentOpts.enrollmentId = "ENR"; deps.canvasFetch = async () => [] }
-        if (path === "contact") { studentOpts.contactId = "003T"; deps.getRecord = async () => ({}) }
+        if (path === "enrollment") { studentOpts.enrollmentId = "1" }
+        if (path === "contact") { studentOpts.contactId = "003T" }
 
         await resolveStudent(studentOpts as any, deps)
 
@@ -294,4 +260,31 @@ describe("resolveStudent", () => {
       }
     ), { numRuns: 10 })
   })
+})
+
+it("matches only the requested enrollment, independent of order", async () => {
+  await fc.assert(fc.asyncProperty(
+    fc.uniqueArray(fc.integer({ min: 1, max: 99999 }), { minLength: 3, maxLength: 3 }),
+    async ([wanted, other, user]) => {
+      const row = { id: wanted, user_id: user, course_id: 100, type: "StudentEnrollment" }
+      const unrelated = { ...row, id: other, user_id: user + 1 }
+      for (const rows of [[unrelated, row], [row, unrelated], [unrelated]]) {
+        const { deps, patches } = makeTestCaseDeps({ canvasResults: [rows] })
+        const result = await resolveStudent({ enrollmentId: String(wanted), canvas: baseCanvas() }, deps)
+        expect(result?.studentId).toBe(rows.length === 2 ? String(user) : undefined)
+        expect(patches.some(p => p.canvas?.studentId === String(user + 1))).toBe(false)
+      }
+    }), { seed: 47103, numRuns: 100 })
+})
+
+it("never publishes provisional links on conflicts, duplicate, wrong role or wrong course", async () => {
+  const row = { id: 2, user_id: 8, course_id: 100, type: "StudentEnrollment" }
+  for (const rows of [[row, row], [{ ...row, type: "TeacherEnrollment" }], [{ ...row, course_id: 101 }], [{ ...row, user_id: 9 }]]) {
+    const { deps, patches } = makeTestCaseDeps({
+      records: { Contact: { Canvas_User_ID__c: "8" } }, canvasResults: [rows],
+    })
+    await resolveStudent({ enrollmentId: "2", contactId: "003A", canvas: baseCanvas() }, deps)
+    expect(patches.some(p => p.canvas?.studentId || p.canvas?.enrollmentUrl)).toBe(false)
+    expect(patches.at(-1)?.studentError).toBeTruthy()
+  }
 })

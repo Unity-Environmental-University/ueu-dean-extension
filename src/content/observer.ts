@@ -1,19 +1,8 @@
 /**
- * Observer — the mycelium of the extension.
- *
- * Telos: turn each page's field-resolution diagnostics into durable
- *   rhizome-graph edges, so the institution accumulates knowledge of
- *   which SF field-name variants are actually live — without any
- *   individual extension user having to report that by hand.
- * Arete: fire-and-forget by design (sendMessage().catch(() => {})) —
- *   an observation that fails to land must never surface as a UI error
- *   or block the caller; this channel is advisory, not load-bearing.
- *
- * Watches field resolution and emits structured edges to the rhizome graph.
- * Does not touch UI state. Does not render anything.
- * Feeds the institution's memory of which SF fields are live.
+ * Field lookup observations.
+ * Telos: Record which Salesforce field names resolved during a lookup.
+ * Arete: Keep observation failures from interrupting the case view.
  */
-
 import browser from "webextension-polyfill"
 import type { DiagEntry } from "./sf/resolve"
 
@@ -26,22 +15,22 @@ function rhizomeObserve(obs: {
 
 /** Emit field-resolution edges from structured DiagEntry hits */
 export function observeFields(objectType: string, log: DiagEntry[]) {
-  for (const d of log) {
-    if (d.type === "field-hit" && d.field) {
+  for (const entry of log) {
+    if (entry.type === "field-hit" && entry.field) {
       rhizomeObserve({
         subject: `sf-schema:unity/${objectType}`,
         predicate: "field-resolved",
-        object: d.field,
+        object: entry.field,
         confidence: 1.0,
         phase: "fluid",
-        note: d.label ? `label="${d.label}"` : undefined,
+        note: entry.label ? `label="${entry.label}"` : undefined,
       })
     }
-    if (d.type === "pick-hit" && d.field) {
+    if (entry.type === "pick-hit" && entry.field) {
       rhizomeObserve({
         subject: `sf-schema:unity/${objectType}`,
         predicate: "field-resolved",
-        object: d.field,
+        object: entry.field,
         confidence: 0.7,
         phase: "fluid",
         note: "pick-fallback",

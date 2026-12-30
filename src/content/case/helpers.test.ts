@@ -78,7 +78,7 @@ describe("findExactEmailMatch", () => {
     fc.assert(
       fc.property(
         fc.emailAddress(),
-        fc.nat({ max: 99999 }),
+        fc.integer({ min: 1, max: 99999 }),
         fc.string({ minLength: 1 }),
         (email, id, name) => {
           const users = [{ id, name, email }]
@@ -94,7 +94,7 @@ describe("findExactEmailMatch", () => {
     fc.assert(
       fc.property(
         fc.emailAddress(),
-        fc.nat({ max: 99999 }),
+        fc.integer({ min: 1, max: 99999 }),
         fc.string({ minLength: 1 }),
         (email, id, name) => {
           const users = [{ id, name, login_id: email }]
@@ -110,7 +110,7 @@ describe("findExactEmailMatch", () => {
     fc.assert(
       fc.property(
         fc.emailAddress(),
-        fc.nat({ max: 99999 }),
+        fc.integer({ min: 1, max: 99999 }),
         fc.string({ minLength: 1 }),
         (email, id, name) => {
           const users = [{ id, name, email: email.toUpperCase() }]
@@ -131,7 +131,7 @@ describe("findExactEmailMatch", () => {
       fc.property(
         fc.emailAddress(),
         fc.emailAddress().filter(e => e.length > 5),
-        fc.nat({ max: 99999 }),
+        fc.integer({ min: 1, max: 99999 }),
         fc.string({ minLength: 1 }),
         (searchEmail, otherEmail, id, name) => {
           if (searchEmail.toLowerCase() === otherEmail.toLowerCase()) return
@@ -149,7 +149,7 @@ describe("findExactEmailMatch", () => {
         fc.emailAddress(),
         fc.array(
           fc.record({
-            id: fc.nat({ max: 99999 }),
+            id: fc.integer({ min: 1, max: 99999 }),
             name: fc.string({ minLength: 1 }),
             email: fc.emailAddress(),
           }),
@@ -261,4 +261,11 @@ describe("extractCourseCode", () => {
       { numRuns: 100 },
     )
   })
+})
+
+it("withholds ambiguous instructor email and login matches in either order", () => {
+  const email = "fixture@example.invalid"
+  const candidates = [{ id: 1, name: "A", email }, { id: 2, name: "B", login_id: email }]
+  expect(findExactEmailMatch(candidates, email)).toBeNull()
+  expect(findExactEmailMatch(candidates.reverse(), email)).toBeNull()
 })

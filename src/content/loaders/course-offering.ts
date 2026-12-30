@@ -1,27 +1,17 @@
 /**
- * load-course-offering.ts — data layer for the CourseOffering page.
- *
- * Telos: give an instructor-facing roster view (grades, activity,
- *   enrollment state) for a Course Offering, joining Canvas's live
- *   gradebook onto Salesforce's enrollment records.
- * Arete: the Canvas ↔ SF join is strictly by Canvas User ID — never
- *   name or email — so an unmatched roster entry surfaces as a loud
- *   per-student diagnostic and a rosterError, not a silent wrong pairing.
- *
- * Fetches SF offering metadata, enrolled students via SOQL, and Canvas
- * roster with grades. Returns a CourseOfferingResult — never throws.
- *
- * Pure async function with injected dependencies for testability.
+ * Course offering roster.
+ * Telos: Join Canvas grades to Salesforce participants by Canvas User ID.
+ * Arete: Withhold ambiguous matches and report incomplete data to the dean.
  */
-
 import { CANVAS_URL, isCanvasAuthError } from "../../constants"
 import { createDiagLog, type DiagLog } from "../sf/resolve"
-import type { SoqlResult } from "../sf/api"
+import type { Participant } from "../sf/participants"
+import { canvasId, courseIdFor, distinct, type CanvasCourseId, type CanvasUserId, type CanvasEnrollmentId } from "../identity"
 import { cleanTermName } from "../sf/utils"
 
 export interface LoadCourseOfferingDeps {
   getRecord: <T>(objectType: string, id: string) => Promise<T>
-  sfQuery: <T>(soql: string) => Promise<SoqlResult<T>>
+  participants: (offering: string) => Promise<Participant[]>
   canvasFetch: <T>(path: string) => Promise<T>
   isStale: () => boolean
 }
@@ -31,7 +21,7 @@ export interface EnrolledStudent {
   accountId: string | null
   name: string
   email: string | null
-  canvasUserId: string | null
+  canvasUserId: CanvasUserId | null
   /** From Canvas roster */
   currentScore: number | null
   currentGrade: string | null
@@ -40,8 +30,9 @@ export interface EnrolledStudent {
 }
 
 export interface CourseOfferingResult {
+  offeringId: string
   offeringName: string | null
-  canvasCourseId: string | null
+  canvasCourseId: CanvasCourseId | null
   canvasCourseUrl: string | null
   termName: string | null
   instructorName: string | null
@@ -54,8 +45,11 @@ export interface CourseOfferingResult {
 }
 
 interface CanvasEnrollmentEntry {
+  id: number
+  course_id: number
+  type: string
   user_id: number
-  user: { name: string; login_id?: string }
+  user: { id?: number; name: string; login_id?: string }
   grades?: {
     current_score: number | null
     current_grade: string | null
@@ -64,6 +58,38 @@ interface CanvasEnrollmentEntry {
   enrollment_state: string
 }
 
+/** A missing or contradictory owner makes this enrollment unsafe to join for any student. */
+function enrollmentOwners() {
+  const owners = new Map<CanvasEnrollmentId, CanvasUserId | null>()
+  return {
+    claim(raw: unknown, user: CanvasUserId | null) {
+      const id = canvasId(raw, "enrollment")
+      if (!id) return
+      const previous = owners.get(id)
+      owners.set(id, previous === undefined || previous === user ? user : null)
+    },
+    disputed(row: CanvasEnrollmentEntry) {
+      const id = canvasId(row.id, "enrollment")
+      return !id || owners.get(id) === null
+    },
+  }
+}
+
+function matchRoster(candidates: Participant[], rows: CanvasEnrollmentEntry[]) {
+  const contact = distinct(candidates.map(row => row.ParticipantContactId))
+  const account = distinct(candidates.map(row => row.Contact.AccountId ?? null))
+  const expected: (CanvasEnrollmentId | null)[] = candidates.map(row => row.Canvas_Enrollment_ID__c)
+    .filter(id => id != null && id !== "")
+    .map(id => canvasId(id, "enrollment"))
+  const matches = expected.length ? rows.filter(row => {
+    const id = canvasId(row.id, "enrollment")
+    return id && expected.includes(id)
+  }) : rows
+  const selected = matches.length === 1 ? matches[0] : null
+  const conflictingContacts = candidates.length > 0 && !contact
+  const conflictingEnrollments = expected.includes(null) || new Set(expected).size > 1 || !selected
+  return { contact, account, selected, conflict: conflictingContacts || conflictingEnrollments }
+}
 
 export async function loadCourseOffering(
   recordId: string,
@@ -71,6 +97,7 @@ export async function loadCourseOffering(
 ): Promise<CourseOfferingResult> {
   const diagnostics = createDiagLog()
   const empty: CourseOfferingResult = {
+    offeringId: recordId,
     offeringName: null,
     canvasCourseId: null,
     canvasCourseUrl: null,
@@ -94,141 +121,107 @@ export async function loadCourseOffering(
   if (deps.isStale()) return empty
 
   const offeringName = diagnostics.pick(co, "Name")
-  const canvasCourseId = diagnostics.pick(co, "Canvas_Course_ID__c", "CanvasCourseId__c", "Canvas_Course__c")
+  let canvasCourseId
+  try { canvasCourseId = courseIdFor(co) }
+  catch { return { ...empty, offeringName, error: "Check the Canvas course ID on this offering." } }
   const termName = cleanTermName(
     diagnostics.pick(co, "Academic_Term_Display_Name__c", "hed__Term__r.Name", "Term_Name__c")
   )
   const instructorName = diagnostics.pick(co, "Instructor_Name__c", "Instructor__c", "User_Primary_Faculty__c")
-  const instructorEmail = diagnostics.pick(co, "Faculty_Email__c")
-  const supervisingDean = diagnostics.pick(co, "Supervising_Dean__c")
-
   const canvasCourseUrl = canvasCourseId
     ? `${CANVAS_URL}/courses/${canvasCourseId}`
     : null
 
   if (deps.isStale()) return empty
 
-  // 2. SOQL: enrolled students via CourseOfferingParticipant.
-  //    Pull Contact.Canvas_User_ID__c — this is the identity key we join on.
-  //    Email and name are carried only for display/diagnostics, never for joining.
-  let sfStudents: Array<{
-    Id: string
-    ParticipantContactId: string | null
-    Canvas_Enrollment_ID__c: string | null
-    Contact?: { Name?: string; Email?: string; Canvas_User_ID__c?: string | null }
-  }> = []
-
-  const soql = `SELECT Id, ParticipantContactId, Canvas_Enrollment_ID__c,
-    Contact.Name, Contact.Email, Contact.Canvas_User_ID__c
-    FROM CourseOfferingParticipant
-    WHERE CourseOfferingId = '${recordId}'
-    ORDER BY Contact.Name
-    LIMIT 200`
+  const warnings: string[] = []
+  let participants: Participant[] | null = null
   try {
-    const result = await deps.sfQuery<typeof sfStudents[0]>(soql)
-    if (deps.isStale()) return empty
-    sfStudents = result.records
-    diagnostics.push({ type: "co-enrollment-soql", detail: `found ${sfStudents.length} enrolled student(s)` })
-  } catch (e) {
-    diagnostics.push({ type: "co-enrollment-error", detail: `SOQL failed: ${e}` })
+    participants = await deps.participants(recordId)
+    diagnostics.add("co-enrollment-soql", String(participants.length))
+    if (!participants.length) warnings.push("Salesforce returned no participants.")
+  } catch {
+    warnings.push("Salesforce roster unavailable or incomplete. Student links are disabled.")
+    diagnostics.add("co-enrollment-error", "unavailable")
   }
-
   if (deps.isStale()) return empty
 
-  // 3. Canvas roster — grades + last activity
-  const canvasRoster = new Map<number, CanvasEnrollmentEntry>()
+  const owners = enrollmentOwners()
+  const byUser = new Map<CanvasUserId, Participant[]>()
+  let missing = 0
+  for (const row of participants ?? []) {
+    const id = canvasId(row.Contact.Canvas_User_ID__c, "user")
+    owners.claim(row.Canvas_Enrollment_ID__c, id)
+    if (!id) {
+      missing++
+      diagnostics.add("missing-canvas-id", "no Canvas_User_ID__c")
+    } else byUser.set(id, [...(byUser.get(id) ?? []), row])
+  }
+  if (missing) warnings.push(missing + " Salesforce participants lack a usable Canvas User ID.")
+
+  const roster = new Map<CanvasUserId, CanvasEnrollmentEntry[]>()
   if (canvasCourseId) {
     try {
-      const enrollments = await deps.canvasFetch<CanvasEnrollmentEntry[]>(
-        `/api/v1/courses/${canvasCourseId}/enrollments?type[]=StudentEnrollment&state[]=active&state[]=completed&include[]=grades&include[]=last_activity&per_page=100`
-      )
-      for (const e of enrollments) canvasRoster.set(e.user_id, e)
-      diagnostics.push({ type: "canvas-roster", detail: `${enrollments.length} Canvas enrollment(s)` })
-    } catch (e) {
-      if (isCanvasAuthError(e)) {
-        return { ...empty, offeringName, canvasCourseId, canvasCourseUrl, termName, instructorName, instructorCanvasId: null, students: [], error: "canvas-session-required", diagnostics }
+      const rows = await deps.canvasFetch<CanvasEnrollmentEntry[]>(
+        `/api/v1/courses/${canvasCourseId}/enrollments?type[]=StudentEnrollment&state[]=active&state[]=completed&include[]=grades&include[]=last_activity&per_page=100`)
+      for (const row of rows) {
+        const user = canvasId(row.user_id, "user")
+        if (!user || row.type !== "StudentEnrollment" || canvasId(row.course_id, "course") !== canvasCourseId ||
+          (row.user?.id != null && canvasId(row.user.id, "user") !== user)) throw new Error("Invalid enrollment")
+        owners.claim(row.id, user)
+        roster.set(user, [...(roster.get(user) ?? []), row])
       }
-      diagnostics.push({ type: "canvas-roster-error", detail: String(e) })
+      diagnostics.add("canvas-roster", String(roster.size))
+      if (!roster.size) warnings.push("Canvas returned no active or completed students.")
+    } catch (error) {
+      if (isCanvasAuthError(error)) return { ...empty, offeringName, canvasCourseId, canvasCourseUrl, termName, instructorName, error: "canvas-session-required" }
+      roster.clear()
+      diagnostics.add("canvas-roster-error", "unavailable")
+      warnings.push("Canvas roster unavailable or incomplete.")
     }
   }
-
   if (deps.isStale()) return empty
 
-  // 4. Build student list — Canvas roster is primary, SF enriches.
-  //
-  // Join strategy: Canvas User ID is the sole identity key. SF Contacts carry
-  // Canvas_User_ID__c, Canvas enrollments carry user_id — an id↔id comparison
-  // with no ambiguity. Name/email joins collapse identity to a proxy and have
-  // historically produced the wrong-student bug, so they are not used as
-  // fallbacks. If a Canvas enrollment has no matching SF Contact by Canvas ID,
-  // we emit a loud per-student diagnostic and surface a roster-mismatch error.
-  const sfByCanvasId = new Map<string, typeof sfStudents[0]>()
-  let sfWithoutCanvasId = 0
-  for (const r of sfStudents) {
-    const id = r.Contact?.Canvas_User_ID__c
-    if (id) sfByCanvasId.set(String(id), r)
-    else sfWithoutCanvasId++
-  }
-  if (sfWithoutCanvasId > 0) {
-    diagnostics.push({ type: "co-enrichment", detail: `${sfWithoutCanvasId} SF student(s) in this offering have no Canvas_User_ID__c — cannot be joined to Canvas roster` })
-  }
-
-  let students: EnrolledStudent[]
-  let rosterError: string | null = null
-
-  if (canvasRoster.size > 0) {
-    // Canvas is primary — has grades, activity, enrollment state.
-    // Join strictly on Canvas user_id. No email/name fallback.
-    let enriched = 0
-    let unmatched = 0
-    students = [...canvasRoster.values()].map(ce => {
-      const canvasIdStr = String(ce.user_id)
-      const sfMatch = sfByCanvasId.get(canvasIdStr)
-      if (sfMatch) {
-        enriched++
-      } else {
-        unmatched++
-        diagnostics.push({
-          type: "student-id-mismatch",
-          detail: `Canvas user_id=${canvasIdStr} (${ce.user?.name ?? "unknown"}) has no SF Contact with matching Canvas_User_ID__c in this offering`,
-        })
-      }
-      return {
-        contactId: sfMatch?.ParticipantContactId ?? null,
-        accountId: null,
-        name: ce.user?.name ?? "Unknown",
-        email: ce.user?.login_id ?? sfMatch?.Contact?.Email ?? null,
-        canvasUserId: canvasIdStr,
-        currentScore: ce.grades?.current_score ?? null,
-        currentGrade: ce.grades?.current_grade ?? null,
-        lastActivityAt: ce.last_activity_at ?? null,
-        enrollmentState: ce.enrollment_state ?? null,
-      }
+  const students: EnrolledStudent[] = []
+  let unmatched = 0, ambiguous = 0, unlinked = 0
+  for (const [user, rows] of roster) {
+    const candidates = byUser.get(user) ?? []
+    const match = matchRoster(candidates, rows)
+    const { contact, account, selected } = match
+    const conflict = match.conflict || rows.some(owners.disputed)
+    if (conflict) {
+      ambiguous++
+      diagnostics.add("student-ambiguous", "conflicting contacts or enrollments")
+    } else if (!contact && participants?.length) {
+      unmatched++
+      diagnostics.add("student-id-mismatch", "no matching contact")
+    } else if (contact && !account) unlinked++
+    students.push({
+      contactId: conflict ? null : contact,
+      accountId: conflict || !contact ? null : account,
+      name: selected?.user?.name ?? distinct(rows.map(row => row.user?.name)) ?? "Unknown",
+      email: selected?.user?.login_id ?? null,
+      canvasUserId: user,
+      currentScore: conflict ? null : selected?.grades?.current_score ?? null,
+      currentGrade: conflict ? null : selected?.grades?.current_grade ?? null,
+      lastActivityAt: conflict ? null : selected?.last_activity_at ?? null,
+      enrollmentState: conflict ? null : selected?.enrollment_state ?? null,
     })
-    diagnostics.push({ type: "student-source", detail: `canvas-primary (${students.length} students; ${enriched} enriched by Canvas ID, ${unmatched} unmatched)` })
-    if (unmatched > 0) {
-      rosterError = `Roster mismatch: ${unmatched} Canvas student(s) could not be matched to a Salesforce Contact by Canvas User ID. Clicking a student will not open their SF record.`
-    }
-  } else if (sfStudents.length > 0) {
-    // SF fallback — no grades but has names
-    students = sfStudents.map(r => ({
-      contactId: r.ParticipantContactId ?? null,
-      accountId: null,
-      name: r.Contact?.Name ?? "Unknown",
-      email: r.Contact?.Email ?? null,
-      canvasUserId: null,
-      currentScore: null,
-      currentGrade: null,
-      lastActivityAt: null,
-      enrollmentState: null,
-    }))
-    diagnostics.push({ type: "student-source", detail: `sf-only (${students.length} students, no Canvas roster)` })
-  } else {
-    students = []
-    diagnostics.push({ type: "student-source", detail: "no students from either source" })
+  }
+  if (ambiguous) warnings.push(ambiguous + " conflicting contacts or enrollments. Links and scores withheld.")
+  if (unmatched) warnings.push(missing
+    ? unmatched + " Canvas student(s) could not be linked while Salesforce IDs are missing."
+    : "Roster mismatch: " + unmatched + " Canvas student(s) have no matching Salesforce Contact.")
+  if (unlinked) warnings.push(unlinked + " matched contacts have no verified student Account link.")
+  if (!roster.size) {
+    for (const row of participants ?? []) students.push({
+      contactId: row.ParticipantContactId, accountId: null, name: row.Contact.Name ?? "Unknown",
+      email: null, canvasUserId: null, currentScore: null, currentGrade: null, lastActivityAt: null, enrollmentState: null,
+    })
   }
 
   return {
+    offeringId: recordId,
     offeringName,
     canvasCourseId,
     canvasCourseUrl,
@@ -236,7 +229,7 @@ export async function loadCourseOffering(
     instructorName,
     instructorCanvasId: null, // resolved separately if needed
     students,
-    error: rosterError,
+    error: warnings.join(" ") || null,
     diagnostics,
     coRaw: co,
   }

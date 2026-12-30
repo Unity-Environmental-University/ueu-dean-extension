@@ -92,7 +92,7 @@ describe("AccountView", () => {
             // other lone-digit text node in the tree — that collision made
             // screen.getByText(String(openCount)) intermittently throw
             // "found multiple elements". Scoping to .ueu-case-signal-count
-            // can't collide; if the count is missing or doubled WITHIN the
+            // can't collide; if the count is missing or doubled within the
             // badge, fail loud with the rendered HTML so the next reader sees
             // the real DOM instead of guessing. (Instrumented, not "fixed":
             // we don't yet claim to know every collision source.)
@@ -150,7 +150,7 @@ describe("AccountView", () => {
     it("renders any non-empty error string", async () => {
       await fc.assert(
         fc.asyncProperty(
-          // Generate realistic error strings: "SF API 500: Something went wrong"
+          // Generate realistic error strings: "Salesforce API 500: Something went wrong"
           fc.stringMatching(/^[A-Z][A-Za-z0-9 :.]{5,80}$/).filter(s => s === s.trim() && !s.includes("  ") && !s.includes("no-canvas-id") && !s.includes("canvas-session-required")),
           async (errorMsg) => {
             setState({ error: errorMsg })

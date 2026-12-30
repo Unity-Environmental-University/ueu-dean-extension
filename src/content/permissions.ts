@@ -1,24 +1,14 @@
 /**
- * Permission gates — user must explicitly consent before we touch the SF API.
- *
- * Telos: keep SF API access opt-in and revocable, so the extension
- *   never touches student data on a page until the user has explicitly
- *   agreed — consent lives in storage, not in a session flag that
- *   resets on reload.
- * Arete: revokeAll() removes the whole permissions record rather than
- *   flipping a flag to false, so a revoked user reverts to the same
- *   un-consented default a first-time install would see.
- *
- * Stored in extension storage so it persists across sessions.
- * Can be revoked from the overlay at any time.
+ * Extension permissions and preferences.
+ * Telos: Persist Salesforce consent across browser sessions.
+ * Arete: Revocation removes the stored permission record.
  */
-
 import browser from "webextension-polyfill"
 
 const STORAGE_KEY = "ueu_permissions"
 
 export interface Permissions {
-  /** User has consented to SF API access */
+  /** User has consented to Salesforce API access */
   sfApi: boolean
 }
 
@@ -28,7 +18,7 @@ const defaults: Permissions = {
 
 export async function getPermissions(): Promise<Permissions> {
   const result = await browser.storage.local.get(STORAGE_KEY)
-  return { ...defaults, ...result[STORAGE_KEY] }
+  return { ...defaults, ...result[STORAGE_KEY] as Partial<Permissions> }
 }
 
 export async function setPermissions(perms: Partial<Permissions>): Promise<Permissions> {
@@ -51,7 +41,7 @@ export interface Settings {
 
 export async function getSettings(): Promise<Settings> {
   const result = await browser.storage.local.get(SETTINGS_KEY)
-  return { supportCanvasId: __SUPPORT_CANVAS_ID__, ...result[SETTINGS_KEY] }
+  return { supportCanvasId: __SUPPORT_CANVAS_ID__, ...result[SETTINGS_KEY] as Partial<Settings> }
 }
 
 export async function saveSettings(settings: Partial<Settings>): Promise<Settings> {

@@ -1,13 +1,4 @@
-/**
- * Page bridge — injected into the Salesforce page context.
- *
- * Runs as a regular page script (not content script), so it has
- * access to window globals like the aura framework ($A).
- *
- * Communicates with the content script via postMessage on a
- * namespaced channel.
- */
-
+/** Runs in the Salesforce page context and communicates with the isolated content script via postMessage. */
 const CHANNEL = "ueu-dean-bridge"
 
 window.addEventListener("message", (event) => {
@@ -32,10 +23,10 @@ window.addEventListener("message", (event) => {
     if (!token) {
       try {
         const scripts = document.querySelectorAll("script")
-        for (const s of scripts) {
-          const text = s.textContent ?? ""
-          const m = text.match(/"token"\s*:\s*"([^"]+)"/)
-          if (m) { token = m[1]; break }
+        for (const script of scripts) {
+          const text = script.textContent ?? ""
+          const match = text.match(/"token"\s*:\s*"([^"]+)"/)
+          if (match) { token = match[1]; break }
         }
       } catch {}
     }

@@ -22,8 +22,8 @@ describe("toCourseView", () => {
       course_code: "BIO-101-F24",
       enrollment_term_id: 10,
       enrollments: [
-        { type: "TeacherEnrollment", enrollment_state: "active", computed_current_score: null, computed_final_score: null, computed_current_grade: null, computed_final_grade: null },
-        { type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 92.5, computed_final_score: 88.0, computed_current_grade: "A", computed_final_grade: "B+" },
+        { last_activity_at: null, type: "TeacherEnrollment", enrollment_state: "active", computed_current_score: null, computed_final_score: null, computed_current_grade: null, computed_final_grade: null },
+        { last_activity_at: null, type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 92.5, computed_final_score: 88.0, computed_current_grade: "A", computed_final_grade: "B+" },
       ],
     }
     const view = toCourseView(course)
@@ -67,8 +67,8 @@ describe("groupByTerm", () => {
   it("groups courses with the same term together", () => {
     const term: CanvasTerm = { id: 10, name: "Fall 2025", start_at: "2025-09-01T00:00:00Z", end_at: null }
     const courses: CanvasCourse[] = [
-      { id: 1, name: "BIO 101", course_code: "BIO", enrollment_term_id: 10, term, enrollments: [{ type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 90, computed_final_score: null, computed_current_grade: "A", computed_final_grade: null }] },
-      { id: 2, name: "ART 100", course_code: "ART", enrollment_term_id: 10, term, enrollments: [{ type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 85, computed_final_score: null, computed_current_grade: "B", computed_final_grade: null }] },
+      { id: 1, name: "BIO 101", course_code: "BIO", enrollment_term_id: 10, term, enrollments: [{ last_activity_at: null, type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 90, computed_final_score: null, computed_current_grade: "A", computed_final_grade: null }] },
+      { id: 2, name: "ART 100", course_code: "ART", enrollment_term_id: 10, term, enrollments: [{ last_activity_at: null, type: "StudentEnrollment", enrollment_state: "active", computed_current_score: 85, computed_final_score: null, computed_current_grade: "B", computed_final_grade: null }] },
     ]
     const groups = groupByTerm(courses)
     expect(groups).toHaveLength(1)
@@ -196,9 +196,9 @@ describe("termAverage", () => {
       termName: "Fall",
       startAt: null,
       courses: [
-        { courseId: 1, name: "A", courseCode: "A", currentScore: 90, finalScore: null, currentGrade: null, finalGrade: null, enrollmentState: "active" },
-        { courseId: 2, name: "B", courseCode: "B", currentScore: 80, finalScore: null, currentGrade: null, finalGrade: null, enrollmentState: "active" },
-        { courseId: 3, name: "C", courseCode: "C", currentScore: null, finalScore: null, currentGrade: null, finalGrade: null, enrollmentState: "active" },
+        { courseId: 1, name: "A", courseCode: "A", currentScore: 90, finalScore: null, currentGrade: null, finalGrade: null, lastActivityAt: null, enrollmentState: "active" },
+        { courseId: 2, name: "B", courseCode: "B", currentScore: 80, finalScore: null, currentGrade: null, finalGrade: null, lastActivityAt: null, enrollmentState: "active" },
+        { courseId: 3, name: "C", courseCode: "C", currentScore: null, finalScore: null, currentGrade: null, finalGrade: null, lastActivityAt: null, enrollmentState: "active" },
       ],
     }
     expect(termAverage(term)).toBe(85)
@@ -210,7 +210,7 @@ describe("termAverage", () => {
       termName: "Empty",
       startAt: null,
       courses: [
-        { courseId: 1, name: "A", courseCode: "A", currentScore: null, finalScore: null, currentGrade: null, finalGrade: null, enrollmentState: "active" },
+        { courseId: 1, name: "A", courseCode: "A", currentScore: null, finalScore: null, currentGrade: null, finalGrade: null, lastActivityAt: null, enrollmentState: "active" },
       ],
     }
     expect(termAverage(term)).toBeNull()
@@ -236,7 +236,7 @@ describe("termAverage", () => {
               finalScore: null,
               currentGrade: null,
               finalGrade: null,
-              enrollmentState: "active",
+              lastActivityAt: null, enrollmentState: "active",
             })),
           }
           const avg = termAverage(term)!
@@ -246,4 +246,9 @@ describe("termAverage", () => {
       ),
     )
   })
+})
+
+it("stops treating a term as current at its end", () => {
+  expect(isCurrentTerm({ termId: 1, termName: "Demo", courses: [], startAt: "2025-01-01", endAt: "2025-05-01" },
+    new Date("2025-05-01"))).toBe(false)
 })

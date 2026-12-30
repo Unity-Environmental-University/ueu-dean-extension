@@ -1,23 +1,8 @@
 /**
- * Field observer — watches for Salesforce Lightning fields to appear in the DOM.
- *
- * Telos: let features declare "I care about field X" and have the system
- *   activate them when X appears in the DOM, without each feature having
- *   to write its own MutationObserver or polling loop. SF Lightning
- *   lazy-loads fields aggressively; without this, features either fire
- *   too early (no data) or scroll the page (visible to the user).
- * Arete: features pay for what they need, nothing more — a trigger
- *   activates on field appearance and deactivates on disappearance, so a
- *   feature's lifecycle tracks the data it depends on. The observer
- *   itself never decides what a feature should do with values; that
- *   stays inside the feature, which keeps PII handling local.
- *
- * Features register triggers (field labels they care about). When those fields
- * appear (via lazy load, navigation, etc.), the feature activates with the values.
- *
- * No scrolling. No parsing the whole page. Just react to what shows up.
+ * Lazy Lightning fields.
+ * Telos: Activate features as their fields appear without scrolling the page.
+ * Arete: Each feature handles the raw values it requests.
  */
-
 export interface FieldTrigger {
   /** Unique name for this feature */
   name: string
@@ -75,15 +60,6 @@ function extractValue(container: Element): string | null {
     if (text) return text
   }
   return null
-}
-
-/** Check if a section header exists */
-function hasSection(name: string): boolean {
-  const h3s = document.querySelectorAll("h3")
-  for (const h3 of h3s) {
-    if (h3.textContent?.trim().includes(name)) return true
-  }
-  return false
 }
 
 /** Scan the DOM and fire/defire triggers */

@@ -1,18 +1,8 @@
 /**
- * Field resolution — the hands of the extension.
- *
- * Telos: give every loader one shared way to pull a value off an
- *   unpredictable SF record — by describe-verified label first, by
- *   guessed field-name variants second — while recording exactly which
- *   path found it, so observer.ts can learn which variant is live.
- * Arete: a miss is logged with the same structure as a hit (field-miss
- *   / field-unknown / pick-miss), never silently swallowed — the
- *   DiagLog is a complete account of what was tried, not just what worked.
- *
- * Touches SF records and feels for field names. Returns structured results
- * so consumers (core UI, observer) can each use what they need.
+ * Salesforce field lookup.
+ * Telos: Resolve labels through metadata before trying alternate field names.
+ * Arete: Record hits and misses so diagnostics can distinguish lookup paths.
  */
-
 export interface FieldHit {
   type: "field-hit"
   label: string
@@ -47,21 +37,32 @@ export type DiagLog = DiagEntry[] & {
 
 /** Create a diagnostic log with convenience methods */
 export function createDiagLog(): DiagLog {
-  const log: DiagEntry[] = []
-  const dl = log as DiagLog
-  dl.add = (type, detail) => { log.push({ type, detail }) }
-  dl.pick = (record, ...keys) => pick(dl, record, ...keys)
-  return dl
+  const entries: DiagEntry[] = []
+  const methods: Pick<DiagLog, "add" | "pick"> = {
+    add(type, detail) { entries.push({ type, detail }) },
+    pick(record, ...keys) { return pick(log, record, ...keys) },
+  }
+  const log = Object.assign(entries, methods)
+  return log
+}
+
+function fieldValue(record: Record<string, unknown>, key: string): unknown {
+  if (Object.hasOwn(record, key)) return record[key]
+  let value: unknown = record
+  for (const part of key.split(".")) {
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, part)) return undefined
+    value = Reflect.get(value, part)
+  }
+  return value
 }
 
 /** Try multiple field name variants — SF custom fields are unpredictable */
 export function pick(log: DiagLog, record: Record<string, unknown>, ...keys: string[]): string | null {
-  for (const k of keys) {
-    if (!Object.hasOwn(record, k)) continue
-    const v = record[k]
-    if (v != null && v !== "") {
-      log.push({ type: "pick-hit", detail: `key:${k}`, field: k })
-      return String(v)
+  for (const key of keys) {
+    const value = fieldValue(record, key)
+    if (value != null && typeof value !== "object" && value !== "") {
+      log.push({ type: "pick-hit", detail: `key:${key}`, field: key })
+      return String(value)
     }
   }
   log.push({ type: "pick-miss", detail: `tried: ${keys.join(", ")}` })
@@ -82,10 +83,10 @@ export function makeFieldAccessor(log: DiagLog, record: Record<string, unknown>,
     if (fieldMap) {
       const info = fieldMap.get(label.toLowerCase())
       if (info) {
-        const v = record[info.name]
-        if (v != null && v !== "") {
+        const value = record[info.name]
+        if (value != null && typeof value !== "object" && value !== "") {
           log.push({ type: "field-hit", detail: `"${label}" → ${info.name}`, field: info.name, label })
-          return String(v)
+          return String(value)
         }
         log.push({ type: "field-miss", detail: `"${label}" → ${info.name} (present but empty)` })
       } else {

@@ -1,16 +1,7 @@
 /**
- * Salesforce Lightning page DOM utilities.
- *
- * Telos: read case data straight off the rendered Lightning DOM (not
- *   the REST API) for the capture/diagnostic path, tolerating SF's
- *   shadow-DOM component structure and label-text field layout.
- * Arete: anonymize() runs before parsePage() returns — the student
- *   name never crosses out of this file in the clear; only a one-way
- *   hash token does, so correlation across cases is possible without
- *   ever storing or transmitting the name itself.
- *
- * Reads data from the current SF Lightning record page.
- * PII is hashed at the parse boundary — nothing downstream ever sees real names.
+ * Lightning page capture.
+ * Telos: Read case fields through shadow roots and rendered labels.
+ * Arete: Hash the student name before returning the parsed record.
  */
 
 import type { DishonestyCaseRecord } from "../../types/records"
@@ -30,11 +21,6 @@ function deepQueryAll(root: Node, selector: string): Element[] {
   }
   walk(root)
   return results
-}
-
-function deepQueryOne(root: Node, selector: string): Element | null {
-  const results = deepQueryAll(root, selector)
-  return results[0] ?? null
 }
 
 export interface SalesforcePageContext {
@@ -134,16 +120,6 @@ function normalizeStatus(raw: string | null): DishonestyCaseRecord["status"] {
   return "open"
 }
 
-/**
- * Parse the current Salesforce page into an anonymized DishonestyCaseRecord.
- *
- * Returns:
- *   DishonestyCaseRecord — if this is a dishonesty case page
- *   null — if it's a case page but not a dishonesty case
- *   undefined — if the page can't be parsed as a case at all
- *
- * PII (student name) is hashed here and never leaves this function.
- */
 /** Scroll through the page to trigger lazy-loaded sections, then scroll back. */
 async function ensureFullyLoaded(): Promise<void> {
   const step = window.innerHeight
@@ -156,6 +132,7 @@ async function ensureFullyLoaded(): Promise<void> {
   await new Promise(r => setTimeout(r, 300))
 }
 
+/** A recognized student case without dishonesty indicators returns null. Insufficient context returns undefined. */
 export async function parsePage(): Promise<DishonestyCaseRecord | null | undefined> {
   const recordId = getRecordIdFromUrl()
   if (!recordId) return undefined

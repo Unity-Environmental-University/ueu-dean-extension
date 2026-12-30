@@ -12,27 +12,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
 
-      # Clone sibling repos into parent dir (matching local file:../ deps)
-      - name: Clone sibling dependencies
-        run: |
-          cd ..
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/alkahest-ts.git
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/ueu-canvas-alkahest.git
-
-      - name: Build sibling dependencies
-        run: |
-          cd ../alkahest-ts && npm install && npm run build --if-present
-          cd ../ueu-canvas-alkahest && npm install && npm run build --if-present
-
-      - run: npm install
-      - run: npm run build
+      - uses: ./.github/actions/verify
 
       # Package as zip for Chrome Web Store and Firefox Add-ons
       - name: Package extensions
@@ -41,7 +28,7 @@ jobs:
           cd ../../dist/firefox && zip -r ../../ueu-dean-tools-firefox.zip .
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: extension-builds
           path: |
@@ -50,8 +37,8 @@ jobs:
 
       # Create GitHub release on tag push
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
             ueu-dean-tools-chrome.zip

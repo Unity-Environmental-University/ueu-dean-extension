@@ -1,34 +1,23 @@
 /**
- * Core — the heart of the dean's tool.
- *
- * Telos: detect when the user navigates to a Salesforce record page,
- *   pick the right loader for that record type, wire it with the deps
- *   it needs (SF API, Canvas API, isStale, onUpdate), and let it run.
- *   Nothing else in the codebase decides "which loader runs when."
- * Arete: state is owned by state.ts, not here — core wires and
- *   dispatches but never holds. Navigation is re-entrancy-safe (the
- *   stale-token pattern lets superseded loaders bail without
- *   corrupting the next page's data). When you see logic here that
- *   isn't dispatch or wiring, it's drifted and belongs elsewhere.
- *
- * Watches the URL for record page navigation, dispatches loaders,
- * and wires dependencies. State lives in state.ts.
+ * Salesforce record routing.
+ * Telos: Select the loader and dependencies for each record type.
+ * Arete: Keep state in state.ts and ignore results from earlier navigations.
  */
 
 import browser from "webextension-polyfill"
 import { getRecord, parseRecordUrl, describeObject, sfQuery } from "./sf/api"
 import { getPermissions } from "./permissions"
-import { pick, createDiagLog, type DiagLog } from "./sf/resolve"
+import { createDiagLog } from "./sf/resolve"
 import { observeFields, observeCaseComplete } from "./observer"
 import { loadAccountCourses } from "./loaders/account"
 import { loadCase as loadCaseImpl } from "./case/load"
 import { loadCourseOffering as loadCourseOfferingImpl } from "./loaders/course-offering"
 import { loadAccountCases as loadAccountCasesImpl } from "./loaders/account-cases"
 import { loadCanvasConversations } from "./loaders/canvas-messages"
-import { CANVAS_HOST } from "../constants"
+import { participants } from "./sf/participants"
 import {
   state, clearAllPageState,
-  stale, bumpNavToken, currentNavToken, applyPatch,
+  stale as tokenChanged, bumpNavToken, currentNavToken, applyPatch,
 } from "./state"
 
 // Re-export state and refresh for consumers
@@ -43,16 +32,29 @@ function wrapContextError(e: unknown): never {
   throw e
 }
 
-async function canvasFetch<T>(path: string): Promise<T> {
-  let result: any
-  try {
-    result = await browser.runtime.sendMessage({
-      type: "canvas-api",
-      path,
-    })
-  } catch (e) { wrapContextError(e) }
-  if (result?.error) throw new Error(result.error)
-  return result as T
+let activePath: string | null = null
+
+function stale(token: number) {
+  return tokenChanged(token) || activePath !== location.pathname
+}
+
+async function canvasFetch<T>(path: string, token: number): Promise<T> {
+  const rows: unknown[] = []
+  const paged = /\/(enrollments|courses|search_users)\?/.test(path)
+  for (let page = 0; page < 100 && !stale(token); page++) {
+    try {
+      const result = await browser.runtime.sendMessage({ type: "canvas-api", path }) as {
+        data: unknown; error?: string; next: string | null
+      }
+      if (result.error) throw new Error(result.error)
+      if (!paged) return result.data as T
+      if (!Array.isArray(result.data)) break
+      rows.push(...result.data)
+      if (!result.next) return rows as T
+      path = result.next
+    } catch (error) { wrapContextError(error) }
+  }
+  throw new Error("Incomplete Canvas result")
 }
 
 // ── Dep factories ────────────────────────────────────────────────────────────
@@ -62,18 +64,24 @@ async function canvasFetch<T>(path: string): Promise<T> {
 // loader needs lives in ONE place per loader, not scattered as inline subsets.
 
 function makeDeps(token: number) {
+  const isStale = () => stale(token)
+  function check() {
+    if (isStale()) throw new Error("Page changed")
+  }
   return {
-    getRecord,
-    sfQuery,
-    describeObject,
-    canvasFetch,
-    isStale: () => stale(token),
+    getRecord: async <T>(type: string, id: string) => { check(); return getRecord<T>(type, id) },
+    sfQuery: <T>(query: string) => sfQuery<T>(query, isStale),
+    describeObject: async (type: string) => { check(); return describeObject(type) },
+    canvasFetch: <T>(path: string) => canvasFetch<T>(path, token),
+    isStale,
     onUpdate: (patch: Parameters<typeof applyPatch>[0]) => {
       if (stale(token)) return        // drop writes from superseded navigations
       applyPatch(patch)
     },
-    observeFields,
-    observeCaseComplete,
+    observeFields: (...args: Parameters<typeof observeFields>) => { if (!isStale()) observeFields(...args) },
+    observeCaseComplete: (...args: Parameters<typeof observeCaseComplete>) => {
+      if (!isStale()) observeCaseComplete(...args)
+    },
   }
 }
 
@@ -82,8 +90,8 @@ function makeCaseDeps(token: number) {
 }
 
 function makeCourseOfferingDeps(token: number) {
-  const { getRecord, sfQuery, canvasFetch, isStale } = makeDeps(token)
-  return { getRecord, sfQuery, canvasFetch, isStale }
+  const deps = makeDeps(token)
+  return { ...deps, participants: (id: string) => participants(id, deps) }
 }
 
 function makeAccountDeps(token: number) {
@@ -129,7 +137,9 @@ async function loadCourseOffering(recordId: string, token: number) {
     }
   }
 
-  if (result.error && result.error !== "canvas-session-required") {
+  if (result.error === "canvas-session-required") {
+    state.studentError = result.error
+  } else if (result.error) {
     state.error = result.error
   }
 
@@ -174,7 +184,7 @@ async function loadAccount(recordId: string, token: number) {
 
   if (stale(token)) return
 
-  // Retry exactly once, after 2s, on a missing-Canvas-ID result — SF SPA pages
+  // Retry exactly once, after 2s, on a missing-Canvas-ID result — Lightning pages
   // sometimes settle the record data after initial render.
   if (result.error === "no-canvas-id" && !stale(token)) {
     await new Promise(r => setTimeout(r, 2000))
@@ -182,8 +192,9 @@ async function loadAccount(recordId: string, token: number) {
     const retry = await loadAccountCourses(recordId, makeAccountDeps(token))
     // Both attempts' diagnostics must reach the dean, whether the retry
     // succeeded or failed.
-    if (!stale(token)) state.diagnostics.push(...retry.diagnostics)
-    if (!stale(token) && retry.canvasUserId) {
+    if (stale(token)) return
+    state.diagnostics.push(...retry.diagnostics)
+    if (retry.canvasUserId) {
       state.accountData = {
         canvasUserId: retry.canvasUserId,
         accountName: retry.accountName,
@@ -217,60 +228,20 @@ async function loadAccount(recordId: string, token: number) {
 // ── Navigation dispatch ──────────────────────────────────────────────────────
 
 let navigateTimer: ReturnType<typeof setTimeout> | null = null
-let navigating = false
-
-function onNavigate() {
+function onNavigate(force = false) {
+  if (!force && activePath === location.pathname) return
+  activePath = location.pathname
   if (navigateTimer) clearTimeout(navigateTimer)
-  navigateTimer = setTimeout(doNavigate, 300)
-}
-
-async function doNavigate() {
-  // If a previous doNavigate is still running, mark for re-run after it bails
-  if (navigating) {
-    onNavigate()
-    return
-  }
-  navigating = true
-  try {
-    await doNavigateInner()
-  } finally {
-    navigating = false
-  }
-}
-
-async function doNavigateInner() {
-  const parsed = parseRecordUrl(window.location.pathname)
-
-  if (!parsed) {
-    if (state.page) {
-      state.page = null
-      clearAllPageState()
-      state.notify()
-    }
-    return
-  }
-
-  // Skip-reload guard: same record, already loaded, don't redo the work.
-  // Checks BOTH recordId and objectType — SF record IDs are unique per org so
-  // objectType can't actually disagree for a matching recordId today, but the
-  // guard's whole job is "is this genuinely the same page," and checking only
-  // half of "same page" is a landmine for the next person who loosens that
-  // uniqueness assumption (e.g. widening parseRecordUrl's regex).
-  if (
-    state.page?.recordId === parsed.recordId &&
-    state.page?.objectType === parsed.objectType &&
-    (state.caseData || state.canvas || state.accountData || state.offeringData)
-  ) return
-
-  // Clear old state, set new page + loading, then notify once.
-  // Single notify means the UI goes straight from old content → "Loading..."
-  // for the new page type, with no empty-state flash in between.
-  clearAllPageState()
-  state.page = parsed
-  state.loading = true
-  state.notify()
   const token = bumpNavToken()
+  clearAllPageState()
+  const parsed = parseRecordUrl(activePath)
+  state.page = parsed
+  state.loading = !!parsed
+  state.notify()
+  if (parsed) navigateTimer = setTimeout(() => void dispatch(parsed, token), 300)
+}
 
+async function dispatch(parsed: NonNullable<ReturnType<typeof parseRecordUrl>>, token: number) {
   const perms = await getPermissions()
   if (stale(token)) return
   if (!perms.sfApi) {
@@ -299,8 +270,7 @@ async function doNavigateInner() {
 
 /** Re-run navigation check (call after granting permissions) */
 export function refresh() {
-  state.page = null
-  onNavigate()
+  onNavigate(true)
 }
 
 /** Start watching for navigation changes */
@@ -309,6 +279,9 @@ export function startWatching() {
   // earlier versions. Safe to call unconditionally — no-op if the key is already gone.
   browser.storage.local.remove("ueu_canvas_capabilities").catch(() => {})
 
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.ueu_permissions) refresh()
+  })
   onNavigate()
 
   const origPush = history.pushState.bind(history)
@@ -345,6 +318,7 @@ export async function loadConversations(
   instructorCanvasId: string | null,
 ): Promise<void> {
   const token = currentNavToken()
+  if (stale(token) || studentCanvasId !== (state.canvas?.studentId ?? state.accountData?.canvasUserId)) return
   state.loadingConversations = true
   state.conversations = null
   state.conversationError = null

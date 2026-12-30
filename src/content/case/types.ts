@@ -1,27 +1,17 @@
 /**
- * case-types.ts — shared type definitions for the case loading pipeline.
- *
- * Telos: name the contract between the case loaders, the state layer,
- *   and the components — so a refactor that changes a CasePatch field
- *   shape is impossible without crossing this file, and changes here
- *   are visible to every consumer in the type system.
- * Arete: nothing here executes. If you find yourself adding runtime
- *   code, you're in the wrong file — move it to case-helpers.ts (pure)
- *   or one of the loaders (effectful). The discipline is what makes
- *   the type names trustworthy.
- *
- * Pure data shapes. No runtime code, no dependencies.
+ * Case loader contracts.
+ * Telos: Share the shape of dependencies and incremental updates with the overlay.
+ * Arete: Keep runtime behavior in the loaders.
  */
-
 import type { DiagEntry } from "../sf/resolve"
-import type { SoqlResult } from "../sf/api"
+import type { FieldInfo, SoqlResult } from "../sf/api"
 
 // ── Dep injection interface ───────────────────────────────────────────────────
 
 export interface LoadCaseDeps {
   getRecord: <T>(objectType: string, id: string) => Promise<T>
   sfQuery: <T>(soql: string) => Promise<SoqlResult<T>>
-  describeObject: (objectType: string) => Promise<Map<string, { name: string; label: string; type: string }>>
+  describeObject: (objectType: string) => Promise<Map<string, FieldInfo>>
   canvasFetch: <T>(path: string) => Promise<T>
   isStale: () => boolean
   onUpdate: (patch: CasePatch) => void

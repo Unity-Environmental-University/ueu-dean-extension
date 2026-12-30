@@ -1,3 +1,5 @@
+import type { PriorCase } from "../content/case/types"
+
 /** Shared formatting helpers for view components. */
 
 export function scoreColor(score: number | null): string {
@@ -16,6 +18,13 @@ export function formatScore(score: number | null): string {
 
 export function formatLda(iso: string | null): string {
   if (!iso) return "—"
-  const d = new Date(iso)
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+  const date = new Date(iso)
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+}
+
+/** Case type and subtype follow the status when the status is visible. */
+export function caseTypeSuffix(item: Pick<PriorCase, "type" | "subType" | "status">) {
+  const type = item.type === "Unknown" ? null : item.type
+  const label = [type, item.subType].filter(Boolean).join(" · ")
+  return item.status === "Unknown" ? label : " · " + label
 }

@@ -1,12 +1,4 @@
-/**
- * API layer — stub implementation.
- *
- * All functions here return mock data. When the real API server exists,
- * swap the internals; the types and signatures stay the same.
- *
- * Future: run decohere to generate stubs from type constraints alone.
- */
-
+/** Mock API responses for the prototype. */
 export interface DeanProfile {
   id: string
   name: string

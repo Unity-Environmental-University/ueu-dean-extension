@@ -1,18 +1,5 @@
 // @vitest-environment node
-/**
- * Tests for loadCase — the main orchestrator.
- *
- * loadCase ties together: Case record → COP → CourseOffering → Canvas course
- * → student resolution → instructor → prior cases.
- *
- * Each test wires up mock records to exercise a specific path through the
- * orchestrator. The key things we verify:
- * 1. Correct patches arrive for each path (dishonesty, grade appeal, fallback)
- * 2. Stale checks work at each async boundary
- * 3. resolveCanvasAndStudent isn't called twice when dishonesty already resolved it
- * 4. Prior cases fire as a tail call when contactId is available
- */
-
+/** Exercise case lookup paths with synthetic records and interrupt them at navigation boundaries. */
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
 import { loadCase } from "./load"
@@ -39,7 +26,7 @@ function caseRecord(overrides: Record<string, unknown> = {}): Record<string, unk
 
 describe("loadCase: dishonesty path", () => {
   it("resolves case → COP → CO → Canvas course → student → instructor → prior cases", async () => {
-    const { deps, patches, diagnostics } = makeTestCaseDeps({
+    const { deps, patches } = makeTestCaseDeps({
       records: {
         Case: caseRecord({
           Course_Offering_Participant__c: "COP001",
@@ -51,20 +38,21 @@ describe("loadCase: dishonesty path", () => {
         }),
         CourseOfferingParticipant: {
           CourseOfferingId: "CO001",
-          Canvas_Enrollment_ID__c: "ENR100",
-          ParticipantContactId: "003CONTACT",
+          Canvas_Enrollment_ID__c: "100",
+          ParticipantContactId: "003TESTCONTACT",
           ParticipantAccountId: "001ACCOUNT",
         },
         CourseOffering: {
           Name: "BIO 101 Fall 2025",
           Canvas_Course_ID__c: "500",
         },
+        Contact: { Canvas_User_ID__c: "42" },
         Account: {
           Canvas_User_ID__pc: "42",
           Name: "Student Name",
         },
       },
-      canvasResults: [],
+      canvasResults: [[{id:100,course_id:500,type:"StudentEnrollment",user_id:42}]],
       queryResults: [
         // loadPriorCases
         { records: [] },
@@ -86,6 +74,7 @@ describe("loadCase: dishonesty path", () => {
     // canvas should be resolved
     const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.courseId === "500")
     expect(canvasPatch).toBeDefined()
+    expect(patches.some(p => p.canvas?.studentId === "42")).toBe(true)
 
     // loading should end as false
     const loadingPatch = patches.find(p => p.loading === false)
@@ -111,7 +100,7 @@ describe("loadCase: grade appeal path", () => {
         }),
         CourseOfferingParticipant: {
           CourseOfferingId: "CO001",
-          ParticipantContactId: "003CONTACT",
+          ParticipantContactId: "003TESTCONTACT",
         },
         CourseOffering: {
           Name: "ENG 201 Spring 2026",
@@ -249,7 +238,7 @@ describe("loadCase: error handling", () => {
 describe("loadCase: prior cases", () => {
   it("fires prior cases query when contactId is available", async () => {
     let queriedSoql: string | null = null
-    const { deps, patches } = makeTestCaseDeps({
+    const { deps } = makeTestCaseDeps({
       records: {
         Case: caseRecord({ ContactId: "003MYCONTACT" }),
       },
@@ -299,4 +288,44 @@ describe("loadCase: describe failure", () => {
     expect(casePatch?.caseData?.caseNumber).toBe("00012345")
     expect(casePatch?.caseData?.status).toBe("Open")
   })
+})
+
+it("withholds combined history and Canvas actions when Case and participant disagree", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", ParticipantContactId: "003B" },
+    CourseOffering: { Canvas_Course_ID__c: "100" },
+    Contact: { Canvas_User_ID__c: "8" },
+  } })
+  let queries = 0
+  deps.sfQuery = async () => { queries++; return { records: [], done: true, totalSize: 0 } }
+  await loadCase("CASE", deps)
+  expect(queries).toBe(0)
+  expect(patches.some(p => p.canvas?.studentId)).toBe(false)
+  expect(patches.at(-1)?.error).toContain("reconciled")
+})
+
+it("blocks conflicting participant field aliases even when the first matches the Case", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", ParticipantContactId: "003A", hed__Contact__c: "003B" },
+  } })
+  await loadCase("CASE", deps)
+  expect(patches.at(-1)?.error).toContain("reconciled")
+  expect(patches.some(p => p.canvas || p.loadingPriorCases)).toBe(false)
+})
+
+it("does not join Case history to an enrollment when the requester has no verified Canvas ID", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", Canvas_Enrollment_ID__c: 22 },
+    CourseOffering: { Canvas_Course_ID__c: "100" },
+    Contact: { Name: "Requester A" },
+  }, canvasResults: [[{ id: 22, course_id: 100, type: "StudentEnrollment", user_id: 8 }]] })
+  let queries = 0
+  deps.sfQuery = async () => { queries++; return { records: [], done: true, totalSize: 0 } }
+  await loadCase("CASE", deps)
+  expect(queries).toBe(0)
+  expect(patches.some(p => p.canvas?.studentId || p.canvas?.enrollmentUrl)).toBe(false)
+  expect(patches.some(p => p.studentError?.includes("missing Salesforce"))).toBe(true)
 })

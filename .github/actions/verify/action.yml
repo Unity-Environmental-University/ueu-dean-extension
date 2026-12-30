@@ -1,0 +1,16 @@
+name: Verify Dean Tools
+description: Build pinned siblings and verify the extension
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare
+    - shell: bash
+      run: npm run typecheck
+    - shell: bash
+      run: npm test
+    - shell: bash
+      run: npm run build
+    - shell: bash
+      run: npm run lint:firefox
+    - shell: bash
+      run: npm run build:local

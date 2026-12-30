@@ -1,0 +1,32 @@
+name: Prepare Dean Tools
+description: Build pinned siblings and install locked dependencies
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        package-manager-cache: false
+
+    # Clone sibling repos into parent dir (matching local file:../ deps)
+    - name: Clone sibling dependencies
+      shell: bash
+      run: |
+        cd ..
+        git clone --no-checkout https://github.com/Unity-Environmental-University/alkahest-ts.git
+        git -C alkahest-ts checkout --detach 33c9d970cc20215204568c796b409e31793ad476
+        git clone --no-checkout https://github.com/Unity-Environmental-University/ueu-canvas-alkahest.git
+        git -C ueu-canvas-alkahest checkout --detach 8e889d5971fee883fedea71cc412bd0c6350cb70
+
+    - name: Build sibling dependencies
+      shell: bash
+      run: |
+        cd ../alkahest-ts
+        npm ci
+        npm run build
+        cd ../ueu-canvas-alkahest
+        npm ci
+        npm run build
+
+    - shell: bash
+      run: npm ci

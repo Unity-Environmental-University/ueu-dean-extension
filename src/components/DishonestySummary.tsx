@@ -7,25 +7,25 @@ import { INCIDENT_LABELS } from "./caseViewHelpers"
 import type { DishonestyState } from "../content/case/types"
 
 export function DishonestySummary(props: { dishonesty: DishonestyState }) {
-  const d = props.dishonesty
+  const incident = props.dishonesty
   return (
     <article>
       <h3 class="ueu-label">Academic Dishonesty</h3>
       <div class="ueu-case-meta">
-        <span class="ueu-pill" data-incident>{INCIDENT_LABELS[d.incidentType] ?? d.incidentType}</span>
+        <span class="ueu-pill" data-incident>{INCIDENT_LABELS[incident.incidentType] ?? incident.incidentType}</span>
       </div>
       <dl class="ueu-case-fields">
-        <Show when={d.courseOfferingName}>
-          <dt>Course</dt><dd>{d.courseOfferingName}</dd>
+        <Show when={incident.courseOfferingName}>
+          <dt>Course</dt><dd>{incident.courseOfferingName}</dd>
         </Show>
-        <Show when={d.assignmentName}>
-          <dt>Assignment</dt><dd>{d.assignmentName}</dd>
+        <Show when={incident.assignmentName}>
+          <dt>Assignment</dt><dd>{incident.assignmentName}</dd>
         </Show>
-        <Show when={d.instructor}>
-          <dt>Instructor</dt><dd>{d.instructor}</dd>
+        <Show when={incident.instructor}>
+          <dt>Instructor</dt><dd>{incident.instructor}</dd>
         </Show>
-        <Show when={d.severity}>
-          <dt>Severity</dt><dd>{d.severity}</dd>
+        <Show when={incident.severity}>
+          <dt>Severity</dt><dd>{incident.severity}</dd>
         </Show>
       </dl>
     </article>
