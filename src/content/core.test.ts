@@ -14,11 +14,11 @@
  *
  * 1. The skip-reload guard in doNavigateInner correctly treats different
  *    record types as different pages, even when (hypothetically) recordId
- *    matched — SF IDs are unique per org today, so this can't fire on real
+ *    matched — Salesforce IDs are unique per org today, so this can't fire on real
  *    data, but the guard's own job is "is this the same page," and it
  *    should not silently trust half of that question.
  * 2. Navigating fast between two distinct records ends with state
- *    reflecting the LAST record's own data, never a mix of two records'
+ *    reflecting the last record's own data, never a mix of two records'
  *    data (the shape a wrong-student bug would take under a state-race).
  */
 
@@ -142,7 +142,7 @@ describe("core.ts navigation dispatch", () => {
     expect(core.state.page?.objectType).toBe("Case")
     expect(core.state.caseData?.contactId).toBe("003AAA")
 
-    // Same recordId text, different (synthetic) object type. Real SF IDs
+    // Same recordId text, different (synthetic) object type. Real Salesforce IDs
     // can't collide like this, but the guard should not rely on that being
     // true — it should look at both fields it claims to compare.
     window.history.pushState({}, "", "/lightning/r/CourseOffering/CASE_AAA/view")

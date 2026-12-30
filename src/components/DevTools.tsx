@@ -16,12 +16,13 @@ export function DevTools(props: {
   copied: () => boolean
   sendStatus: () => "idle" | "sending" | "sent" | "error"
   supportId: () => string
-  setSupportId: (v: string) => void
+  setSupportId: (value: string) => void
   hasConsent: () => boolean
   onCopyState: () => void
   onSendDiagnostic: () => void
   onRevoke: () => void
 }) {
+  const sendLabel = { idle: "Send diagnostic", sending: "Sending…", sent: "Sent!", error: "Failed" }
   const get = useStore()
   const caseRaw = get("caseRaw")
   const coRaw = get("coRaw")
@@ -82,9 +83,9 @@ export function DevTools(props: {
         <button
           onClick={props.onSendDiagnostic}
           disabled={!props.supportId().trim() || props.sendStatus() === "sending"}
-          class={props.sendStatus() === "sent" ? "ueu-btn-copied" : props.sendStatus() === "error" ? "ueu-btn-revoke" : ""}
+          classList={{ "ueu-btn-copied": props.sendStatus() === "sent", "ueu-btn-revoke": props.sendStatus() === "error" }}
         >
-          {props.sendStatus() === "sending" ? "Sending…" : props.sendStatus() === "sent" ? "Sent!" : props.sendStatus() === "error" ? "Failed" : "Send diagnostic"}
+          {sendLabel[props.sendStatus()]}
         </button>
       </div>
 

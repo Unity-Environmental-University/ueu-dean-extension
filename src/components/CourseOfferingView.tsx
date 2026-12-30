@@ -31,9 +31,9 @@ export function CourseOfferingView() {
   }
 
   const rosterStats = () => {
-    const d = data()
-    if (!d || d.students.length === 0) return null
-    const students = d.students
+    const offering = data()
+    if (!offering || offering.students.length === 0) return null
+    const students = offering.students
     const withScores = students.filter(s => s.currentScore !== null)
     const avg = withScores.length > 0
       ? withScores.reduce((sum, s) => sum + s.currentScore!, 0) / withScores.length
@@ -41,17 +41,17 @@ export function CourseOfferingView() {
     const below70 = withScores.filter(s => s.currentScore! < 70).length
     const now = Date.now()
     const fourteenDays = 14 * 24 * 60 * 60 * 1000
-    const inactive = students.filter(s => {
-      if (!s.lastActivityAt) return false
-      return now - new Date(s.lastActivityAt).getTime() > fourteenDays
+    const inactive = students.filter(student => {
+      if (!student.lastActivityAt) return false
+      return now - new Date(student.lastActivityAt).getTime() > fourteenDays
     }).length
     return { total: students.length, withScores: withScores.length, avg, below70, inactive }
   }
 
   const sorted = () => {
-    const d = data()
-    if (!d) return []
-    const students = [...d.students]
+    const offering = data()
+    if (!offering) return []
+    const students = [...offering.students]
     const key = sortKey()
     const asc = sortAsc()
     students.sort((a, b) => {
@@ -66,7 +66,10 @@ export function CourseOfferingView() {
 
   function SortHeader(props: { label: string; key: SortKey }) {
     const active = () => sortKey() === props.key
-    const arrow = () => active() ? (sortAsc() ? " ↑" : " ↓") : ""
+    function arrow() {
+      if (!active()) return ""
+      return sortAsc() ? " ↑" : " ↓"
+    }
     return (
       <th
         class="ueu-roster-th"
@@ -89,28 +92,28 @@ export function CourseOfferingView() {
       </Show>
 
       <Show when={data()}>
-        {d => (
+        {offering => (
           <>
             {/* Header */}
-            <Show when={d().offeringName}>
-              <h3 class="ueu-label">{d().offeringName}</h3>
+            <Show when={offering().offeringName}>
+              <h3 class="ueu-label">{offering().offeringName}</h3>
             </Show>
 
-            <Show when={d().termName}>
-              <p class="ueu-muted" style={{"margin": "0 0 0.5rem"}}>{d().termName}</p>
+            <Show when={offering().termName}>
+              <p class="ueu-muted" style={{"margin": "0 0 0.5rem"}}>{offering().termName}</p>
             </Show>
 
             {/* Instructor + Canvas link */}
             <div class="ueu-co-meta">
-              <Show when={d().instructorName}>
+              <Show when={offering().instructorName}>
                 <span class="ueu-co-instructor">
                   <span class="ueu-muted">Instructor: </span>
-                  {d().instructorName}
+                  {offering().instructorName}
                 </span>
               </Show>
-              <Show when={d().canvasCourseUrl}>
+              <Show when={offering().canvasCourseUrl}>
                 <a
-                  href={d().canvasCourseUrl!}
+                  href={offering().canvasCourseUrl!}
                   target="_blank"
                   rel="noopener noreferrer"
                   class="ueu-canvas-link"
@@ -120,9 +123,9 @@ export function CourseOfferingView() {
               </Show>
             </div>
 
-            <Show keyed when={Number(d().canvasCourseId)}>{course => <GradingAccess course={course} offeringId={d().offeringId} />}</Show>
+            <Show keyed when={Number(offering().canvasCourseId)}>{course => <GradingAccess course={course} offeringId={offering().offeringId} />}</Show>
 
-            <Show when={d().error === "canvas-session-required"}>
+            <Show when={offering().error === "canvas-session-required"}>
               <div class="ueu-canvas-session-prompt">
                 <p>Canvas session required for grades.</p>
                 <p>
@@ -135,7 +138,7 @@ export function CourseOfferingView() {
             </Show>
 
             {/* Roster */}
-            <Show when={d().students.length > 0}>
+            <Show when={offering().students.length > 0}>
               <div class="ueu-roster-summary">
                 <span>{rosterStats()?.total} students</span>
                 <Show when={rosterStats()?.avg !== null}>
@@ -164,27 +167,27 @@ export function CourseOfferingView() {
                 </thead>
                 <tbody>
                   <For each={sorted()}>
-                    {(s: EnrolledStudent) => (
+                    {(student: EnrolledStudent) => (
                       <tr class="ueu-roster-row">
                         <td class="ueu-roster-name">
-                          <Show when={s.accountId} fallback={<span>{s.name}</span>}>
+                          <Show when={student.accountId} fallback={<span>{student.name}</span>}>
                             <a
-                              href={`/lightning/r/Account/${s.accountId}/view`}
+                              href={`/lightning/r/Account/${student.accountId}/view`}
                               target="_blank"
                               rel="noopener noreferrer"
                               class="ueu-case-link"
                             >
-                              {s.name}
+                              {student.name}
                             </a>
                           </Show>
                         </td>
-                        <td class="ueu-roster-score" style={{"color": scoreColor(s.currentScore)}}>
-                          {formatScore(s.currentScore)}
-                          <Show when={s.currentGrade}>
-                            <span class="ueu-grade" style={{"margin-left": "0.25rem"}}>{s.currentGrade}</span>
+                        <td class="ueu-roster-score" style={{"color": scoreColor(student.currentScore)}}>
+                          {formatScore(student.currentScore)}
+                          <Show when={student.currentGrade}>
+                            <span class="ueu-grade" style={{"margin-left": "0.25rem"}}>{student.currentGrade}</span>
                           </Show>
                         </td>
-                        <td class="ueu-roster-lda">{formatLda(s.lastActivityAt)}</td>
+                        <td class="ueu-roster-lda">{formatLda(student.lastActivityAt)}</td>
                       </tr>
                     )}
                   </For>
@@ -192,7 +195,7 @@ export function CourseOfferingView() {
               </table>
             </Show>
 
-            <Show when={!d().error && d().students.length === 0 && !loading()}>
+            <Show when={!offering().error && offering().students.length === 0 && !loading()}>
               <p class="ueu-muted">No enrolled students found.</p>
             </Show>
           </>

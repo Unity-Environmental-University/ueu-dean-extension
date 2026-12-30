@@ -1,19 +1,8 @@
 // @vitest-environment node
 /**
- * Telos: assert the Firefox-transformed manifest (vite.config.ts's
- *   browserManifest()) is coherent — background.scripts instead of
- *   service_worker, browser_specific_settings present, and the same
- *   host_permissions as Chrome. This is the one truth vite.config.ts
- *   actually encodes about Firefox; nothing more is claimed.
- * Arete: a broken transform (wrong key, dropped permission, missing
- *   gecko id) fails here instead of surfacing as a silent
- *   "extension won't load in Firefox" support call.
- *
- * Scope note: this only checks the manifest shape. Full Firefox e2e
- * (loading the built extension in a real Firefox and driving it) is
- * OUT OF SCOPE — the e2e harness (e2e/) uses puppeteer, which is
- * Chrome-only. Chrome is the only browser with end-to-end coverage;
- * Firefox coverage stops at "the manifest we hand it is well-formed."
+ * Firefox manifest transform tests.
+ * Telos: Check background scripts, browser settings and host permissions.
+ * Arete: Compare generated manifests without launching either browser.
  */
 import { describe, it, expect, beforeAll } from "vitest"
 import manifest from "../manifest.json"

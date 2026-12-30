@@ -101,24 +101,24 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
 
     const diagnostics = createDiagLog()
     if (fieldMap) diagnostics.add("describe", `Case: ${fieldMap.size} fields`)
-    const f = makeFieldAccessor(diagnostics, rec, fieldMap)
+    const field = makeFieldAccessor(diagnostics, rec, fieldMap)
 
     const rawContactId = diagnostics.pick(rec, "ContactId")
     const caseData: CaseData = {
-      caseNumber: f("Case Number", "CaseNumber") ?? "",
-      status: f("Status", "Status") ?? "unknown",
-      contactName: f("Contact Name", "Contact_Name__c") ?? "",
-      contactEmail: f("Contact Email", "Contact_Email__c", "ContactEmail", "SuppliedEmail") ?? "",
-      accountName: f("Account Name", "Account_Name__c", "Account.Name") ?? "",
+      caseNumber: field("Case Number", "CaseNumber") ?? "",
+      status: field("Status", "Status") ?? "unknown",
+      contactName: field("Contact Name", "Contact_Name__c") ?? "",
+      contactEmail: field("Contact Email", "Contact_Email__c", "ContactEmail", "SuppliedEmail") ?? "",
+      accountName: field("Account Name", "Account_Name__c", "Account.Name") ?? "",
       accountId: diagnostics.pick(rec, "AccountId") ?? null,
       contactId: rawContactId,
-      type: f("Type", "Type") ?? "",
-      subType: f("Sub Type", "SubType__c", "Sub_Type__c") ?? "",
-      subject: f("Subject", "Subject") ?? "",
+      type: field("Type", "Type") ?? "",
+      subType: field("Sub Type", "SubType__c", "Sub_Type__c") ?? "",
+      subject: field("Subject", "Subject") ?? "",
     }
     deps.onUpdate({ caseData, diagnostics })
 
-    const copId = f("Course Offering Participant", "Course_Offering_Participant__c", "CourseOfferingParticipant__c")
+    const copId = field("Course Offering Participant", "Course_Offering_Participant__c", "CourseOfferingParticipant__c")
     let copCoId: string | null = null
     let copContactId: string | null = null
     let copAccountId: string | null = null
@@ -135,7 +135,7 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
       copPreferredName = cop.preferredName
     }
 
-    const caseCoId = f("Course Offering", "Course_Offering__c", "CourseOffering__c")
+    const caseCoId = field("Course Offering", "Course_Offering__c", "CourseOffering__c")
     const caseAccount = caseData.accountId
     if ((copId && !copAccountId && !copContactId && !copEnrollmentId) ||
         (rawContactId && copContactId && !sameRecord(rawContactId, copContactId)) ||
@@ -147,8 +147,8 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
     }
     const resolvedCoId = copCoId ?? caseCoId
 
-    const incidentRaw = f("Incident Type", "Incident_Type__c", "Type_of_Incident__c", "Category__c")
-    const assignmentName = f("Assignment", "Assignment__c", "Assignment_Name__c")
+    const incidentRaw = field("Incident Type", "Incident_Type__c", "Type_of_Incident__c", "Category__c")
+    const assignmentName = field("Assignment", "Assignment__c", "Assignment_Name__c")
 
     let canvas: CanvasState | null = null
 
@@ -158,9 +158,9 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
         courseOfferingName: null,
         incidentType: classifyIncident(incidentRaw),
         assignmentName,
-        severity: f("Severity", "Severity__c"),
-        instructor: f("Instructor", "Instructor_Name__c", "Instructor__c"),
-        instructorEmail: f("Instructor Email", "Instructor_Email__c"),
+        severity: field("Severity", "Severity__c"),
+        instructor: field("Instructor", "Instructor_Name__c", "Instructor__c"),
+        instructorEmail: field("Instructor Email", "Instructor_Email__c"),
       }
       deps.onUpdate({ dishonesty })
 
@@ -172,7 +172,9 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
           accountId: copId ? copAccountId ?? caseAccount : null,
           contactId: copId ? copContactId ?? rawContactId : null,
           enrollmentId: copEnrollmentId,
-          onName: (name) => { if (!deps.isStale()) deps.onUpdate({ dishonesty: { ...dishonesty, courseOfferingName: name } }) },
+          onName: (name) => {
+            if (!deps.isStale()) deps.onUpdate({ dishonesty: { ...dishonesty, courseOfferingName: name } })
+          },
           canvas,
         }, deps)
       }
@@ -180,10 +182,10 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
 
     if (deps.isStale()) return
 
-    const appealReason = f("Grade Appeal Reason", "Grade_Appeal_Reason__c", "GradeAppealReason__c")
-    const currentGrade = f("Current Grade", "Current_Grade__c", "CurrentGrade__c")
-    const changedGrade = f("Changed Grade", "Changed_Grade__c", "ChangedGrade__c")
-    const decisionStatus = f("Decision Status", "Decision_Status__c", "DecisionStatus__c")
+    const appealReason = field("Grade Appeal Reason", "Grade_Appeal_Reason__c", "GradeAppealReason__c")
+    const currentGrade = field("Current Grade", "Current_Grade__c", "CurrentGrade__c")
+    const changedGrade = field("Changed Grade", "Changed_Grade__c", "ChangedGrade__c")
+    const decisionStatus = field("Decision Status", "Decision_Status__c", "DecisionStatus__c")
 
     if (appealReason || currentGrade || (copId && !canvas)) {
       const gradeAppeal: GradeAppealState = {
@@ -194,28 +196,19 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
         changedGrade,
         appealReason,
         decisionStatus,
-        instructor: f("Instructor", "Instructor_Name__c", "Instructor__c"),
-        instructorEmail: f("Instructor Email", "Instructor_Email__c"),
+        instructor: field("Instructor", "Instructor_Name__c", "Instructor__c"),
+        instructorEmail: field("Instructor Email", "Instructor_Email__c"),
       }
       deps.onUpdate({ gradeAppeal })
     }
 
     if (deps.isStale()) return
 
-    const instructorName = f("Instructor", "Instructor_Name__c", "Instructor__c")
-    const instructorEmail = f("Instructor Email", "Instructor_Email__c")
+    const instructorName = field("Instructor", "Instructor_Name__c", "Instructor__c")
+    const instructorEmail = field("Instructor Email", "Instructor_Email__c")
     const instructorRaw = diagnostics.pick(rec, "Instructor__c", "Instructor_Name__c")
     if (instructorName || instructorEmail || instructorRaw) {
-      // Intentionally unawaited (fire-and-forget). Safe today because every
-      // deps.onUpdate call inside resolveInstructor writes only `instructor`
-      // or `diagnostics`, and onUpdate is gated on navigation staleness
-      // regardless of which fields a patch touches (see makeCaseDeps in
-      // core.ts) — a stale write from a superseded navigation is dropped
-      // whole. That safety is a property of TODAY's field usage inside
-      // resolveInstructor, not an enforced invariant: if a future edit adds
-      // reasoning there that depends on running before the code below (e.g.
-      // touching `canvas` or assuming ordering relative to loadPriorCases),
-      // re-await this call. (2026-07-08 clearness-committee finding, H4.)
+      // Only instructor fields are updated. The page token rejects late responses.
       resolveInstructor(instructorName, instructorEmail, instructorRaw, canvas?.courseId ?? null, deps)
     }
 
@@ -223,11 +216,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
 
     const resolvedContactId = resolvedCoId && !canvas?.studentId ? null : rawContactId ?? copContactId
     if (resolvedContactId) {
-      // Intentionally unawaited — same reasoning as resolveInstructor above.
-      // loadPriorCases double-gates on deps.isStale() before each of its own
-      // onUpdate calls AND only ever writes `loadingPriorCases`,
-      // `priorCases`, or `diagnostics` — never a field this function reads
-      // after this point. (2026-07-08 clearness-committee finding, H4.)
       loadPriorCases(resolvedContactId, recordId, deps)
     } else {
       deps.onUpdate({ diagnostics: [{ type: "prior-cases-skip", detail: "no contactId available — skipping SOQL query" }] })

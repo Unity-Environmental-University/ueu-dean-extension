@@ -1,3 +1,4 @@
+import { caseTypeSuffix } from "./format"
 /**
  * AccountView — shows Canvas courses grouped by term for a student/instructor Account.
  *
@@ -91,41 +92,41 @@ export function AccountView() {
                   <Show when={casesExpanded()}>
                     <ul class="ueu-history-list">
                       <For each={cases().cases}>
-                        {c => (
-                          <li class="ueu-history-card" data-status={c.status.toLowerCase()}>
+                        {priorCase => (
+                          <li class="ueu-history-card" data-status={priorCase.status.toLowerCase()}>
                             <div class="ueu-history-card-top">
-                              <a href={`/lightning/r/Case/${c.id}/view`} target="_blank" rel="noopener noreferrer" class="ueu-case-link">
-                                {c.caseNumber}
+                              <a href={`/lightning/r/Case/${priorCase.id}/view`} target="_blank" rel="noopener noreferrer" class="ueu-case-link">
+                                {priorCase.caseNumber}
                               </a>
                               <span class="ueu-history-right">
                                 <span class="ueu-history-date">
-                                  {new Date(c.createdDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                                  {new Date(priorCase.createdDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                                 </span>
                               </span>
                             </div>
                             <div class="ueu-history-card-detail">
-                              <Show when={c.status !== "Unknown"}>
-                                <span class="ueu-history-status-text">{c.status}</span>
+                              <Show when={priorCase.status !== "Unknown"}>
+                                <span class="ueu-history-status-text">{priorCase.status}</span>
                               </Show>
-                              <Show when={c.type !== "Unknown" || c.subType}>
-                                <span class="ueu-history-type" title={`${c.type}${c.subType ? ` · ${c.subType}` : ""}`}>
-                                  {c.status !== "Unknown" ? " · " : ""}{c.type !== "Unknown" ? c.type : ""}{c.subType ? `${c.type !== "Unknown" ? " · " : ""}${c.subType}` : ""}
+                              <Show when={priorCase.type !== "Unknown" || priorCase.subType}>
+                                <span class="ueu-history-type" title={`${priorCase.type}${priorCase.subType ? ` · ${priorCase.subType}` : ""}`}>
+                                  {caseTypeSuffix(priorCase)}
                                 </span>
                               </Show>
                             </div>
-                            <Show when={c.subject}>
-                              <div class="ueu-history-card-subject">{c.subject}</div>
+                            <Show when={priorCase.subject}>
+                              <div class="ueu-history-card-subject">{priorCase.subject}</div>
                             </Show>
-                            <Show when={c.courseCode || c.courseName}>
+                            <Show when={priorCase.courseCode || priorCase.courseName}>
                               <div class="ueu-history-card-course">
                                 {(() => {
-                                  const label = c.courseCode ?? c.courseName!
-                                  return c.courseOfferingId
-                                    ? <a href={`/lightning/r/hed__Course_Offering__c/${c.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label}</a>
+                                  const label = priorCase.courseCode ?? priorCase.courseName!
+                                  return priorCase.courseOfferingId
+                                    ? <a href={`/lightning/r/hed__Course_Offering__c/${priorCase.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label}</a>
                                     : <span class="ueu-history-course">{label}</span>
                                 })()}
-                                <Show when={c.termName}>
-                                  <span class="ueu-history-term-tag">{c.termName}</span>
+                                <Show when={priorCase.termName}>
+                                  <span class="ueu-history-term-tag">{priorCase.termName}</span>
                                 </Show>
                               </div>
                             </Show>

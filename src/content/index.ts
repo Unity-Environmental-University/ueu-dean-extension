@@ -7,7 +7,7 @@
  * Arete: tryMount is idempotent — multiple readiness signals can fire
  *   it without producing duplicate UI. The route watcher owns subsequent reloads.
  *
- * Watches URL for record page navigation, fetches data via SF API,
+ * Watches URL for record page navigation, fetches data via Salesforce API,
  * and mounts the overlay UI.
  */
 

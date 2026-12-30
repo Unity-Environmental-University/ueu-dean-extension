@@ -1,18 +1,7 @@
 /**
- * Core — the heart of the dean's tool.
- *
- * Telos: detect when the user navigates to a Salesforce record page,
- *   pick the right loader for that record type, wire it with the deps
- *   it needs (SF API, Canvas API, isStale, onUpdate), and let it run.
- *   Nothing else in the codebase decides "which loader runs when."
- * Arete: state is owned by state.ts, not here — core wires and
- *   dispatches but never holds. Navigation is re-entrancy-safe (the
- *   stale-token pattern lets superseded loaders bail without
- *   corrupting the next page's data). When you see logic here that
- *   isn't dispatch or wiring, it's drifted and belongs elsewhere.
- *
- * Watches the URL for record page navigation, dispatches loaders,
- * and wires dependencies. State lives in state.ts.
+ * Salesforce record routing.
+ * Telos: Select the loader and dependencies for each record type.
+ * Arete: Keep state in state.ts and ignore results from earlier navigations.
  */
 
 import browser from "webextension-polyfill"
@@ -90,7 +79,9 @@ function makeDeps(token: number) {
       applyPatch(patch)
     },
     observeFields: (...args: Parameters<typeof observeFields>) => { if (!isStale()) observeFields(...args) },
-    observeCaseComplete: (...args: Parameters<typeof observeCaseComplete>) => { if (!isStale()) observeCaseComplete(...args) },
+    observeCaseComplete: (...args: Parameters<typeof observeCaseComplete>) => {
+      if (!isStale()) observeCaseComplete(...args)
+    },
   }
 }
 
@@ -193,7 +184,7 @@ async function loadAccount(recordId: string, token: number) {
 
   if (stale(token)) return
 
-  // Retry exactly once, after 2s, on a missing-Canvas-ID result — SF SPA pages
+  // Retry exactly once, after 2s, on a missing-Canvas-ID result — Lightning pages
   // sometimes settle the record data after initial render.
   if (result.error === "no-canvas-id" && !stale(token)) {
     await new Promise(r => setTimeout(r, 2000))

@@ -30,18 +30,18 @@ export function CanvasSection(props: {
         <p class="ueu-warn">{courseOfferingError()}</p>
       </Show>
       <Show when={canvas()}>
-        {c => (
+        {details => (
           <article>
             <h3 class="ueu-label">Canvas</h3>
             <div class="ueu-canvas-links">
-              <a href={c().url} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link">
+              <a href={details().url} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link">
                 Course &rarr;
               </a>
-              <a href={`${c().url}/gradebook`} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link">
+              <a href={`${details().url}/gradebook`} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link">
                 Gradebook &rarr;
               </a>
-              <Show when={c().enrollmentUrl}>
-                <a href={c().enrollmentUrl!} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link" style={{"color": "#999", "font-size": "0.8rem"}}>
+              <Show when={details().enrollmentUrl}>
+                <a href={details().enrollmentUrl!} target="_blank" rel="noopener noreferrer" class="ueu-canvas-link" style={{"color": "#999", "font-size": "0.8rem"}}>
                   Enrollment &rarr;
                 </a>
               </Show>
@@ -53,7 +53,7 @@ export function CanvasSection(props: {
               <div class="ueu-canvas-session-prompt">
                 <p>Student lookup requires an active Canvas session.</p>
                 <p>
-                  <a href={c().url} target="_blank" rel="noopener noreferrer">
+                  <a href={details().url} target="_blank" rel="noopener noreferrer">
                     Open Canvas
                   </a>
                   {" "}in another tab and log in — this will update automatically.
@@ -63,24 +63,24 @@ export function CanvasSection(props: {
             <Show when={studentError() && studentError() !== "canvas-session-required"}>
               <p class="ueu-warn">{studentError()}</p>
             </Show>
-            <Show when={c().studentId || c().studentName}>
+            <Show when={details().studentId || details().studentName}>
               <h3 class="ueu-label" style={{"margin-top": "0.75rem"}}>Student</h3>
               <p class="ueu-muted" style={{"margin-bottom": "0.4rem"}}>
-                {c().studentName}
-                <Show when={c().studentPronouns}>
-                  {" "}<span class="ueu-pronouns">({c().studentPronouns})</span>
+                {details().studentName}
+                <Show when={details().studentPronouns}>
+                  {" "}<span class="ueu-pronouns">({details().studentPronouns})</span>
                 </Show>
               </p>
-              <Show when={c().lastActivityAt}>
+              <Show when={details().lastActivityAt}>
                 <div class="ueu-lda-banner">
                   <span class="ueu-lda-label">Last activity in this course</span>
-                  <span class="ueu-lda-value">{formatLda(c().lastActivityAt ?? null)}</span>
+                  <span class="ueu-lda-value">{formatLda(details().lastActivityAt ?? null)}</span>
                 </div>
               </Show>
-              <Show when={c().studentId}>
+              <Show when={details().studentId}>
                 <CanvasUserLinks
-                  userId={c().studentId!}
-                  courseId={c().courseId}
+                  userId={details().studentId!}
+                  courseId={details().courseId}
                   showGrades
                 />
               </Show>
@@ -124,8 +124,8 @@ export function CanvasSection(props: {
                         <For each={[...convo.messages].reverse().filter(m => !m.generated)}>
                           {msg => {
                             const author = convo.participants.find(p => p.id === msg.author_id)
-                            const d = new Date(msg.created_at)
-                            const dateStr = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+                            const createdAt = new Date(msg.created_at)
+                            const dateStr = createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
                             return (
                               <div class="ueu-msg">
                                 <div class="ueu-msg-meta">

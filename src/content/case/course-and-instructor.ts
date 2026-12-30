@@ -99,10 +99,12 @@ export async function resolveInstructor(
 
   if (instructorFieldValue && /^[a-zA-Z0-9]{15,18}$/.test(instructorFieldValue)) {
     const log = createDiagLog()
-    // SF ID prefixes: 001 = Account, 003 = Contact. Route directly when possible.
+    // Salesforce ID prefixes: 001 = Account, 003 = Contact. Route directly when possible.
     const isContact = instructorFieldValue.startsWith("003")
     const isAccount = instructorFieldValue.startsWith("001")
-    const tryOrder: Array<"Account" | "Contact"> = isContact ? ["Contact"] : isAccount ? ["Account"] : ["Account", "Contact"]
+    const tryOrder: Array<"Account" | "Contact"> = []
+    if (!isContact) tryOrder.push("Account")
+    if (!isAccount) tryOrder.push("Contact")
 
     for (const objectType of tryOrder) {
       try {

@@ -4,7 +4,7 @@ import { diagnostic } from "./diagnostic"
  *
  * Composes: CaseHeader, HistoryDrawer, DishonestySummary, GradeAppealSummary,
  * CanvasSection, InstructorCard.
- * All data comes from SF REST API — no DOM scraping.
+ * All data comes from Salesforce API — no DOM scraping.
  */
 
 import { createSignal, Show } from "solid-js"
@@ -31,8 +31,10 @@ export function CaseView(props: { historyState: HistoryDrawerState; onDrawerTogg
   const studentError = get("studentError")
   const instructor = get("instructor")
   const page = get("page")
-  const anyError = () => error() || courseOfferingError() || (studentError() && studentError() !== "canvas-session-required")
+  const anyError = () =>
+    error() || courseOfferingError() || (studentError() && studentError() !== "canvas-session-required")
 
+  const reportLabel = { idle: "Report issue", sending: "Sending…", sent: "Sent!", error: "Failed — try again" }
   const [reportStatus, setReportStatus] = createSignal<"idle" | "sending" | "sent" | "error">("idle")
 
   async function sendReport() {
@@ -137,7 +139,7 @@ export function CaseView(props: { historyState: HistoryDrawerState; onDrawerTogg
             disabled={reportStatus() === "sending"}
             onClick={sendReport}
           >
-            {reportStatus() === "sending" ? "Sending…" : reportStatus() === "sent" ? "Sent!" : reportStatus() === "error" ? "Failed — try again" : "Report issue"}
+            {reportLabel[reportStatus()]}
           </button>
         </div>
       </Show>

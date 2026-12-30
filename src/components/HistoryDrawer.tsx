@@ -1,3 +1,4 @@
+import { caseTypeSuffix } from "./format"
 /**
  * HistoryDrawer — prior cases list with subtype + status filter chips.
  *
@@ -37,13 +38,13 @@ export function HistoryToggle(props: {
   const caseData = props.get("caseData")
   const priorCases = props.get("priorCases")
   const loadingPriorCases = props.get("loadingPriorCases")
-  const s = props.state
+  const drawer = props.state
 
   const filteredCount = createMemo(() => {
     const cases = priorCases()
     if (!cases) return null
-    const st = s.subTypeFilter()
-    const sf = s.statusFilter()
+    const st = drawer.subTypeFilter()
+    const sf = drawer.statusFilter()
     if (!st && !sf) return null
     let result = cases
     if (st) result = result.filter(c => c.subType === st)
@@ -52,8 +53,8 @@ export function HistoryToggle(props: {
   })
 
   function toggle() {
-    const next = !s.drawerOpen()
-    s.setDrawerOpen(next)
+    const next = !drawer.drawerOpen()
+    drawer.setDrawerOpen(next)
     props.onToggle?.(next)
   }
 
@@ -70,7 +71,7 @@ export function HistoryToggle(props: {
           <Show when={loadingPriorCases()}>
             <span class="ueu-history-count" style={{"color": "#888"}}>…</span>
           </Show>
-          <span class="ueu-drawer-arrow" classList={{"ueu-drawer-arrow-open": s.drawerOpen()}}>&rsaquo;</span>
+          <span class="ueu-drawer-arrow" classList={{"ueu-drawer-arrow-open": drawer.drawerOpen()}}>&rsaquo;</span>
         </button>
       </article>
     </Show>
@@ -86,14 +87,14 @@ export function HistoryPanel(props: {
   const caseData = props.get("caseData")
   const priorCases = props.get("priorCases")
   const loadingPriorCases = props.get("loadingPriorCases")
-  const s = props.state
+  const drawer = props.state
 
   const subTypes = createMemo(() => {
     const cases = priorCases()
     if (!cases) return []
     const set = new Set<string>()
-    for (const c of cases) {
-      if (c.subType) set.add(c.subType)
+    for (const priorCase of cases) {
+      if (priorCase.subType) set.add(priorCase.subType)
     }
     const current = caseData()?.subType
     if (current) set.add(current)
@@ -104,8 +105,8 @@ export function HistoryPanel(props: {
     const cases = priorCases()
     if (!cases) return []
     const set = new Set<string>()
-    for (const c of cases) {
-      if (c.status && c.status !== "Unknown") set.add(c.status)
+    for (const priorCase of cases) {
+      if (priorCase.status && priorCase.status !== "Unknown") set.add(priorCase.status)
     }
     return [...set].sort()
   })
@@ -113,8 +114,8 @@ export function HistoryPanel(props: {
   const filteredCases = createMemo(() => {
     const cases = priorCases()
     if (!cases) return null
-    const st = s.subTypeFilter()
-    const sf = s.statusFilter()
+    const st = drawer.subTypeFilter()
+    const sf = drawer.statusFilter()
     let result = cases
     if (st) result = result.filter(c => c.subType === st)
     if (sf) result = result.filter(c => c.status === sf)
@@ -130,10 +131,10 @@ export function HistoryPanel(props: {
 
       <Show when={subTypes().length > 0}>
         <div class="ueu-filter-chips">
-          <button class="ueu-chip" classList={{"ueu-chip-active": s.subTypeFilter() === ""}} onClick={() => s.setSubTypeFilter("")}>All</button>
+          <button class="ueu-chip" classList={{"ueu-chip-active": drawer.subTypeFilter() === ""}} onClick={() => drawer.setSubTypeFilter("")}>All</button>
           <For each={subTypes()}>
             {st => (
-              <button class="ueu-chip" classList={{"ueu-chip-active": s.subTypeFilter() === st}} onClick={() => s.setSubTypeFilter(s.subTypeFilter() === st ? "" : st)}>{st}</button>
+              <button class="ueu-chip" classList={{"ueu-chip-active": drawer.subTypeFilter() === st}} onClick={() => drawer.setSubTypeFilter(drawer.subTypeFilter() === st ? "" : st)}>{st}</button>
             )}
           </For>
         </div>
@@ -141,10 +142,10 @@ export function HistoryPanel(props: {
 
       <Show when={statuses().length > 1}>
         <div class="ueu-filter-chips">
-          <button class="ueu-chip" classList={{"ueu-chip-active": s.statusFilter() === ""}} onClick={() => s.setStatusFilter("")}>Any status</button>
+          <button class="ueu-chip" classList={{"ueu-chip-active": drawer.statusFilter() === ""}} onClick={() => drawer.setStatusFilter("")}>Any status</button>
           <For each={statuses()}>
             {s2 => (
-              <button class="ueu-chip" classList={{"ueu-chip-active": s.statusFilter() === s2}} onClick={() => s.setStatusFilter(s.statusFilter() === s2 ? "" : s2)}>{s2}</button>
+              <button class="ueu-chip" classList={{"ueu-chip-active": drawer.statusFilter() === s2}} onClick={() => drawer.setStatusFilter(drawer.statusFilter() === s2 ? "" : s2)}>{s2}</button>
             )}
           </For>
         </div>
@@ -173,45 +174,45 @@ export function HistoryPanel(props: {
 }
 
 function HistoryCard(props: { case: PriorCase; currentCaseNumber: string | null }) {
-  const c = props.case
-  const isCurrent = () => c.caseNumber === props.currentCaseNumber
+  const priorCase = props.case
+  const isCurrent = () => priorCase.caseNumber === props.currentCaseNumber
   return (
-    <li class="ueu-history-card" classList={{"ueu-history-current": isCurrent()}} data-status={c.status.toLowerCase()}>
+    <li class="ueu-history-card" classList={{"ueu-history-current": isCurrent()}} data-status={priorCase.status.toLowerCase()}>
       <div class="ueu-history-card-top">
-        <a href={`/lightning/r/Case/${c.id}/view`} target="_blank" rel="noopener noreferrer" class="ueu-case-link">
-          {c.caseNumber}
+        <a href={`/lightning/r/Case/${priorCase.id}/view`} target="_blank" rel="noopener noreferrer" class="ueu-case-link">
+          {priorCase.caseNumber}
           <Show when={isCurrent()}><span class="ueu-current-marker"> (this case)</span></Show>
         </a>
         <span class="ueu-history-right">
           <span class="ueu-history-date">
-            {new Date(c.createdDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+            {new Date(priorCase.createdDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           </span>
         </span>
       </div>
       <div class="ueu-history-card-detail">
-        <Show when={c.status !== "Unknown"}>
-          <span class="ueu-history-status-text">{c.status}</span>
+        <Show when={priorCase.status !== "Unknown"}>
+          <span class="ueu-history-status-text">{priorCase.status}</span>
         </Show>
-        <Show when={c.type !== "Unknown" || c.subType}>
+        <Show when={priorCase.type !== "Unknown" || priorCase.subType}>
           <span class="ueu-history-type">
-            {c.status !== "Unknown" ? " · " : ""}{c.type !== "Unknown" ? c.type : ""}{c.subType ? `${c.type !== "Unknown" ? " · " : ""}${c.subType}` : ""}
+            {caseTypeSuffix(priorCase)}
           </span>
         </Show>
       </div>
-      <Show when={c.subject}>
-        <div class="ueu-history-card-subject">{c.subject}</div>
+      <Show when={priorCase.subject}>
+        <div class="ueu-history-card-subject">{priorCase.subject}</div>
       </Show>
-      <Show when={c.courseCode || c.courseName || c.termName}>
+      <Show when={priorCase.courseCode || priorCase.courseName || priorCase.termName}>
         <div class="ueu-history-card-course">
-          <Show when={c.courseCode || c.courseName}>
+          <Show when={priorCase.courseCode || priorCase.courseName}>
             {label => {
-              return c.courseOfferingId
-                ? <a href={`/lightning/r/hed__Course_Offering__c/${c.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label()}</a>
+              return priorCase.courseOfferingId
+                ? <a href={`/lightning/r/hed__Course_Offering__c/${priorCase.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label()}</a>
                 : <span class="ueu-history-course">{label()}</span>
             }}
           </Show>
-          <Show when={c.termName}>
-            <span class="ueu-history-term-tag">{c.termName}</span>
+          <Show when={priorCase.termName}>
+            <span class="ueu-history-term-tag">{priorCase.termName}</span>
           </Show>
         </div>
       </Show>

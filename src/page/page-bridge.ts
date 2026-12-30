@@ -32,10 +32,10 @@ window.addEventListener("message", (event) => {
     if (!token) {
       try {
         const scripts = document.querySelectorAll("script")
-        for (const s of scripts) {
-          const text = s.textContent ?? ""
-          const m = text.match(/"token"\s*:\s*"([^"]+)"/)
-          if (m) { token = m[1]; break }
+        for (const script of scripts) {
+          const text = script.textContent ?? ""
+          const match = text.match(/"token"\s*:\s*"([^"]+)"/)
+          if (match) { token = match[1]; break }
         }
       } catch {}
     }

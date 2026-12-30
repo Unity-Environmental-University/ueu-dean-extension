@@ -47,22 +47,32 @@ export type DiagLog = DiagEntry[] & {
 
 /** Create a diagnostic log with convenience methods */
 export function createDiagLog(): DiagLog {
-  const log: DiagEntry[] = []
-  const dl = log as DiagLog
-  dl.add = (type, detail) => { log.push({ type, detail }) }
-  dl.pick = (record, ...keys) => pick(dl, record, ...keys)
-  return dl
+  const entries: DiagEntry[] = []
+  const methods: Pick<DiagLog, "add" | "pick"> = {
+    add(type, detail) { entries.push({ type, detail }) },
+    pick(record, ...keys) { return pick(log, record, ...keys) },
+  }
+  const log = Object.assign(entries, methods)
+  return log
+}
+
+function fieldValue(record: Record<string, unknown>, key: string): unknown {
+  if (Object.hasOwn(record, key)) return record[key]
+  let value: unknown = record
+  for (const part of key.split(".")) {
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, part)) return undefined
+    value = Reflect.get(value, part)
+  }
+  return value
 }
 
 /** Try multiple field name variants — SF custom fields are unpredictable */
 export function pick(log: DiagLog, record: Record<string, unknown>, ...keys: string[]): string | null {
-  for (const k of keys) {
-    const v = Object.hasOwn(record, k) ? record[k] : k.split(".").reduce<unknown>((value, key) =>
-      value && typeof value === "object" && Object.hasOwn(value, key)
-        ? (value as Record<string, unknown>)[key] : undefined, record)
-    if (v != null && typeof v !== "object" && v !== "") {
-      log.push({ type: "pick-hit", detail: `key:${k}`, field: k })
-      return String(v)
+  for (const key of keys) {
+    const value = fieldValue(record, key)
+    if (value != null && typeof value !== "object" && value !== "") {
+      log.push({ type: "pick-hit", detail: `key:${key}`, field: key })
+      return String(value)
     }
   }
   log.push({ type: "pick-miss", detail: `tried: ${keys.join(", ")}` })
@@ -83,10 +93,10 @@ export function makeFieldAccessor(log: DiagLog, record: Record<string, unknown>,
     if (fieldMap) {
       const info = fieldMap.get(label.toLowerCase())
       if (info) {
-        const v = record[info.name]
-        if (v != null && typeof v !== "object" && v !== "") {
+        const value = record[info.name]
+        if (value != null && typeof value !== "object" && value !== "") {
           log.push({ type: "field-hit", detail: `"${label}" → ${info.name}`, field: info.name, label })
-          return String(v)
+          return String(value)
         }
         log.push({ type: "field-miss", detail: `"${label}" → ${info.name} (present but empty)` })
       } else {

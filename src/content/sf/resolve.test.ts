@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest"
 import fc from "fast-check"
 import { pick, diag, makeFieldAccessor, createDiagLog } from "./resolve"
 
-/** SF API field names: alphanumeric + underscores, never prototype-polluting */
+/** Salesforce API field names: alphanumeric + underscores, never prototype-polluting */
 const sfKey = fc.stringMatching(/^[A-Za-z][A-Za-z0-9_]{0,30}$/)
 
 describe("pick", () => {

@@ -25,20 +25,20 @@ if (browser !== "chrome" && browser !== "firefox") {
 }
 
 export function browserManifest() {
-  const m = structuredClone(manifest) as Record<string, any>
+  const browserConfig = structuredClone(manifest) as Record<string, unknown>
 
   if (browser === "firefox") {
     // Firefox wants background.scripts, not service_worker
-    m.background = {
+    browserConfig.background = {
       scripts: [manifest.background.service_worker],
       type: "module",
     }
   } else {
     // Chrome doesn't want gecko settings
-    delete m.browser_specific_settings
+    delete browserConfig.browser_specific_settings
   }
 
-  return m
+  return browserConfig
 }
 
 export default defineConfig({

@@ -17,6 +17,11 @@ interface CanvasUser {
 }
 
 type SearchMode = "course" | "student" | "instructor"
+const placeholders: Record<SearchMode, string> = {
+  course: "Course code (e.g. BIO101)...",
+  instructor: "Instructor name or email...",
+  student: "Student name or email...",
+}
 type SearchResult = { error?: string; mode: SearchMode; courses: CourseData[]; people: CanvasUser[] }
 
 /** Guess whether a query is a course code or a person name */
@@ -62,9 +67,9 @@ async function searchCourses(query: string): Promise<CourseData[]> {
   }
   // Fallback: client-side filter
   const courses = await fetchAllPages<CourseData>(`/api/v1/courses?per_page=100`, cfg)
-  const q = query.toLowerCase()
+  const needle = query.toLowerCase()
   return courses.filter(c =>
-    c.course_code?.toLowerCase().includes(q) || c.name?.toLowerCase().includes(q)
+    c.course_code?.toLowerCase().includes(needle) || c.name?.toLowerCase().includes(needle)
   ).slice(0, 15)
 }
 
@@ -90,32 +95,32 @@ async function doSearch(query: string, mode: SearchMode): Promise<SearchResult> 
 export function Popup() {
   const [query, setQuery] = createSignal("")
   const [mode, setMode] = createSignal<SearchMode>("course")
-  const [searchTrigger, setSearchTrigger] = createSignal<{ q: string; m: SearchMode } | undefined>()
+  const [searchTrigger, setSearchTrigger] = createSignal<{ text: string; mode: SearchMode } | undefined>()
 
   const [results] = createResource(searchTrigger, async (trigger) => {
     if (!trigger) return null
-    if (!LOCAL_PREVIEW) return doSearch(trigger.q, trigger.m)
+    if (!LOCAL_PREVIEW) return doSearch(trigger.text, trigger.mode)
     try {
-      return await doSearch(trigger.q, trigger.m)
+      return await doSearch(trigger.text, trigger.mode)
     } catch (e) {
       const error = e instanceof Error && e.name === "Error"
         ? e.message : "Local Canvas unavailable. Check your session and try again."
-      return { mode: trigger.m, error, courses: [], people: [] }
+      return { mode: trigger.mode, error, courses: [], people: [] }
     }
   })
 
   function submit(overrideMode?: SearchMode) {
-    const q = query().trim()
-    if (!q) return
-    const m = overrideMode ?? mode()
-    setMode(m)
-    setSearchTrigger({ q, m })
+    const text = query().trim()
+    if (!text) return
+    const searchMode = overrideMode ?? mode()
+    setMode(searchMode)
+    setSearchTrigger({ text, mode: searchMode })
   }
 
   function onInput(value: string) {
     setQuery(value)
-    const q = value.trim()
-    if (!LOCAL_PREVIEW && q) setMode(guessMode(q))
+    const text = value.trim()
+    if (!LOCAL_PREVIEW && text) setMode(guessMode(text))
   }
 
   function onSubmit(e: Event) {
@@ -146,11 +151,7 @@ export function Popup() {
         <input
           autofocus
           type="text"
-          placeholder={
-            mode() === "course" ? "Course code (e.g. BIO101)..." :
-            mode() === "instructor" ? "Instructor name or email..." :
-            "Student name or email..."
-          }
+          placeholder={placeholders[mode()]}
           value={query()}
           onInput={(e) => onInput(e.currentTarget.value)}
           style={{ flex: 1, padding: "0.4rem 0.5rem", border: "1px solid #ccc", "border-radius": "4px", "font-size": "13px" }}

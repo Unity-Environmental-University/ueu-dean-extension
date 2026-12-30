@@ -26,22 +26,22 @@ function rhizomeObserve(obs: {
 
 /** Emit field-resolution edges from structured DiagEntry hits */
 export function observeFields(objectType: string, log: DiagEntry[]) {
-  for (const d of log) {
-    if (d.type === "field-hit" && d.field) {
+  for (const entry of log) {
+    if (entry.type === "field-hit" && entry.field) {
       rhizomeObserve({
         subject: `sf-schema:unity/${objectType}`,
         predicate: "field-resolved",
-        object: d.field,
+        object: entry.field,
         confidence: 1.0,
         phase: "fluid",
-        note: d.label ? `label="${d.label}"` : undefined,
+        note: entry.label ? `label="${entry.label}"` : undefined,
       })
     }
-    if (d.type === "pick-hit" && d.field) {
+    if (entry.type === "pick-hit" && entry.field) {
       rhizomeObserve({
         subject: `sf-schema:unity/${objectType}`,
         predicate: "field-resolved",
-        object: d.field,
+        object: entry.field,
         confidence: 0.7,
         phase: "fluid",
         note: "pick-fallback",

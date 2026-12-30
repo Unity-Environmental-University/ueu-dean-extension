@@ -1,5 +1,5 @@
 /**
- * Salesforce REST API client — routes calls through the background script.
+ * Salesforce REST service client — routes calls through the background script.
  *
  * Telos: give content-script code a same-shaped async API (getRecord,
  *   sfQuery, describeObject, fieldByLabel) for talking to Salesforce,
@@ -68,10 +68,10 @@ export async function describeObject(objectType: string): Promise<Map<string, Fi
   const result = await sfFetch<{ fields: FieldInfo[] }>(`/sobjects/${objectType}/describe`)
   const map = new Map<string, FieldInfo>()
   const ambiguous = new Set<string>()
-  for (const f of result.fields) {
-    const label = f.label.toLowerCase()
+  for (const field of result.fields) {
+    const label = field.label.toLowerCase()
     if (map.has(label)) ambiguous.add(label)
-    map.set(label, f)
+    map.set(label, field)
   }
   for (const label of ambiguous) map.delete(label)
   for (const field of result.fields) map.set(field.name.toLowerCase(), field)
@@ -95,7 +95,7 @@ export interface SoqlResult<T = Record<string, unknown>> {
   records: T[]
 }
 
-/** Run a SOQL query via the SF REST API */
+/** Run a SOQL query via the Salesforce API */
 export async function sfQuery<T = Record<string, unknown>>(
   soql: string, stale = () => false,
 ): Promise<SoqlResult<T>> {
@@ -113,7 +113,7 @@ export async function sfQuery<T = Record<string, unknown>>(
 }
 
 /** Parse a Lightning URL into object type + record ID */
-/** Map SF API object names to simplified internal names used by routing */
+/** Map Salesforce API object names to simplified internal names used by routing */
 const OBJECT_TYPE_MAP: Record<string, string> = {
   "hed__Course_Offering__c": "CourseOffering",
   "hed__Term__c": "Term",

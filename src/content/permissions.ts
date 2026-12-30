@@ -1,7 +1,7 @@
 /**
- * Permission gates — user must explicitly consent before we touch the SF API.
+ * Permission gates — user must explicitly consent before we touch the Salesforce API.
  *
- * Telos: keep SF API access opt-in and revocable, so the extension
+ * Telos: keep Salesforce API access opt-in and revocable, so the extension
  *   never touches student data on a page until the user has explicitly
  *   agreed — consent lives in storage, not in a session flag that
  *   resets on reload.
@@ -18,7 +18,7 @@ import browser from "webextension-polyfill"
 const STORAGE_KEY = "ueu_permissions"
 
 export interface Permissions {
-  /** User has consented to SF API access */
+  /** User has consented to Salesforce API access */
   sfApi: boolean
 }
 
