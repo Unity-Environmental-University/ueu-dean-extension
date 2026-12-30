@@ -22,8 +22,9 @@ On a Case, check the participant and course if student links are withheld. Dean 
 
 ## For developers
 
+On a fresh clone, build the sibling dependencies and install the extension dependencies as described below first.
+
 ```bash
-npm ci
 npm run dev       # watch mode, real Canvas and Salesforce hosts
 npm run build:local  # Chrome preview → dist-local/chrome/
 npm run build     # production builds → dist/chrome/ and dist/firefox/
@@ -40,7 +41,13 @@ some-dir/
 └── alkahest-ts/
 ```
 
-Without the siblings present, `npm run build` fails with a Rollup "failed to resolve import" error.
+Both packages export files from their generated `dist/` directories. From the extension root, build them in dependency order before running the extension checks. For release parity, use the sibling revisions in [release.yml](.github/workflows/release.yml).
+
+```bash
+(cd ../alkahest-ts && npm ci && npm run build) &&
+(cd ../ueu-canvas-alkahest && npm ci && npm run build) &&
+npm ci
+```
 
 ### Running production and local Canvas side by side
 
