@@ -40,10 +40,11 @@ function eligibleTeachers(course: Course, term: Term, sections: Section[], roste
       continue
     const section = matches[0]
     if (section && !canReuse(section, course.id)) continue
-    const unrecognizedAssignment = roster.some(other =>
-      other.user_id === enrollment.user_id && other.id !== enrollment.id && other.enrollment_state !== "deleted" &&
-      (other.course_section_id !== section?.id || !isUnrestrictedTeacher(other) || other.role_id !== enrollment.role_id))
-    if (unrecognizedAssignment) continue
+    const assignments = roster.filter(other =>
+      other.user_id === enrollment.user_id && other.id !== enrollment.id && other.enrollment_state !== "deleted")
+    const [member] = assignments
+    if (assignments.length > 1 || (member && (member.course_section_id !== section?.id ||
+      !isUnrestrictedTeacher(member) || member.role_id !== enrollment.role_id))) continue
     teachers.push({
       id: enrollment.user_id,
       name: enrollment.user.name,
@@ -52,6 +53,8 @@ function eligibleTeachers(course: Course, term: Term, sections: Section[], roste
       role: enrollment.role_id,
       target,
       section: section?.id,
+      member: member?.id,
+      since: section?.start_at || undefined,
       until: section?.end_at || undefined,
     })
   }
@@ -83,6 +86,7 @@ export async function review(client: GradingClient, id: Review["course"]): Promi
   const term = await teacherTerm(client, course)
   const sections = await client.list(path + "/sections?include[]=total_students", isSection)
   const roster = await client.list(path + "/enrollments?type[]=TeacherEnrollment&" + states, isEnrollment)
+  if (roster.some(row => row.course_id !== id)) throw new Error("Canvas roster belongs to another course.")
   const today = localDay(course.time_zone)
   const start = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
   return {

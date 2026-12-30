@@ -1,6 +1,7 @@
 import browser from "webextension-polyfill"
 import { CANVAS_URL } from "../constants"
-import { tabHint } from "../grading"
+import { isRecord } from "../values"
+import { tabHint, type Review } from "../grading"
 import { nextCanvasPath } from "../pagination"
 
 export interface GradingClient {
@@ -34,7 +35,7 @@ async function request(path: string, method = "GET", body?: object, headers: Rec
   return { data, next }
 }
 
-export function gradingClient(verifySource: () => Promise<void>): GradingClient {
+export function gradingClient(verifySource: () => Promise<void>, actor?: Review["actor"]): GradingClient {
   return {
     async read(path) {
       return (await request(path)).data
@@ -56,6 +57,8 @@ export function gradingClient(verifySource: () => Promise<void>): GradingClient 
       if (!cookie?.value) throw new Error("Sign in to Canvas again.")
       if (!await hasCanvasTab()) throw new Error(tabHint)
       await verifySource()
+      const { data: user } = await request("/users/self")
+      if (!actor || !isRecord(user) || user.id !== actor) throw new Error("Canvas user changed. Review again.")
       const headers = { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(cookie.value) }
       return (await request(path, method, body, headers)).data
     },

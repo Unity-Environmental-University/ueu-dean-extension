@@ -11,6 +11,7 @@ vi.mock("webextension-polyfill", () => ({
 const user = {
   id: 2,
   user_id: 3,
+  course_id: 1,
   course_section_id: 10,
   user: { name: "Teacher" },
   role: "TeacherEnrollment",
@@ -66,7 +67,11 @@ beforeEach(() => {
           if (body) Object.assign(section, body.course_section)
           return section
         case "/sections/11/enrollments":
-          if (body) members.push({ ...teacher, ...body.enrollment, course_section_id: 11, id: 12 })
+          if (body) {
+            const member = { ...teacher, ...body.enrollment, course_section_id: 11, id: 12 }
+            members.push(member)
+            return member
+          }
           return members
         default:
           throw Error(path)
@@ -183,5 +188,69 @@ it("rejects malformed roster identities even when confirmation is otherwise vali
   const review = await read()
   Object.assign(teacher, { user: { id: 99, name: "Someone else" } })
   await expect(save(undefined, review)).rejects.toThrow(/roster/)
+  expect(writes).toEqual([])
+})
+
+it("rejects a teaching assignment for a different course before writing", async () => {
+  const review = await read()
+  teacher.course_id = 2
+  await expect(save(undefined, review)).rejects.toThrow(/course/)
+  expect(writes).toEqual([])
+})
+
+it("does not enroll a teacher when Canvas returns an earlier start than confirmed", async () => {
+  const review = await read()
+  const fetchCanvas = globalThis.fetch
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const response = await fetchCanvas(url, init)
+    if (init.method === "POST" && url.endsWith("/sections")) section.start_at = past
+    return response
+  })
+  await expect(save(undefined, review)).rejects.toThrow(/dates/)
+  expect(writes).toEqual(["POST /courses/1/sections"])
+  expect(members).toHaveLength(0)
+})
+
+it("stops if the Canvas user changes after confirmation but before the write", async () => {
+  const review = await read()
+  const guard = vi.fn().mockResolvedValueOnce(undefined).mockImplementation(async () => { actor++ })
+  await expect(grading({ course: 1, enrollment: 2, deadline: "2099-01-01", review }, guard)).rejects.toThrow(/user changed/)
+  expect(writes).toEqual([])
+})
+
+it("rejects a reused section whose start changed after review", async () => {
+  await save()
+  const review = await read()
+  section.start_at = past
+  writes = []
+  await expect(save("2099-01-02", review)).rejects.toThrow(/changed/)
+  expect(writes).toEqual([])
+})
+
+it("resets the dates before enrolling into an empty section with an old start", async () => {
+  await save()
+  section.start_at = past
+  members = []
+  writes = []
+  const review = await read()
+  await save(undefined, review)
+  expect(writes).toEqual(["PUT /sections/11", "POST /sections/11/enrollments"])
+  expect(section.start_at).toBe(boundary(review.start, "00:00", review.zone))
+})
+
+it.each(["remove", "replace", "add"])("requires fresh review after a concurrent membership change (%s)", async change => {
+  await save()
+  if (change === "add") members = []
+  const review = await read()
+  writes = []
+  const fetchCanvas = globalThis.fetch
+  let reads = 0
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (init.method === "GET" && url.includes("/sections/11/enrollments") && ++reads === 2) {
+      members = change === "remove" ? [] : [{ ...teacher, id: 99, course_section_id: 11 }]
+    }
+    return fetchCanvas(url, init)
+  })
+  await expect(save(undefined, review)).rejects.toThrow(/membership changed/)
   expect(writes).toEqual([])
 })

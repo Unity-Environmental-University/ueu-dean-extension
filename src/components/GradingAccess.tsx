@@ -143,10 +143,12 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
                         <strong>{selected().target}</strong> {selected().section ? "#" + selected().section : ""}
                       </p>
                       <Show when={selected().until}>
-                        <p>
-                          Current deadline{" "}
-                          {new Date(selected().until!).toLocaleString("en-US", { timeZone: summary().zone })}
-                        </p>
+                        {until => (
+                          <p>
+                            Current deadline{" "}
+                            {new Date(until()).toLocaleString("en-US", { timeZone: summary().zone })}
+                          </p>
+                        )}
                       </Show>
                       <label>
                         Extend through

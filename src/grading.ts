@@ -19,6 +19,8 @@ export interface Teacher {
   target: string
   /** Absent when a new instructor-only section is required. */
   section?: SectionNumber
+  member?: EnrollmentNumber
+  since?: string
   until?: string
 }
 
@@ -50,7 +52,10 @@ export interface Receipt { receipt: string }
 function isTeacher(value: unknown): value is Teacher {
   return isRecord(value) && isId(value.id) && isId(value.enrollment) && isId(value.role) &&
     isText(value.name) && isText(value.source) && isText(value.target) &&
-    (value.section === undefined || isId(value.section)) && (value.until === undefined || isText(value.until))
+    (value.member === undefined || (isId(value.section) && isId(value.member))) &&
+    (value.section === undefined
+      ? value.since === undefined && value.until === undefined
+      : isId(value.section) && isText(value.since) && isText(value.until))
 }
 
 export function isReview(value: unknown): value is Review {

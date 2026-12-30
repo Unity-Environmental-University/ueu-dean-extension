@@ -11,6 +11,7 @@ export interface Section extends SectionDates {
 export interface Enrollment {
   id: number
   user_id: number
+  course_id: number
   course_section_id: number
   user?: { name: string }
   type: string
@@ -56,7 +57,7 @@ export function isSection(value: unknown): value is Section {
 }
 
 export function isEnrollment(value: unknown): value is Enrollment {
-  if (!isRecord(value) || !isId(value.id) || !isId(value.user_id) || !isId(value.course_section_id) ||
+  if (!isRecord(value) || !isId(value.id) || !isId(value.user_id) || !isId(value.course_id) || !isId(value.course_section_id) ||
       !isId(value.role_id) || !isText(value.type) || !isText(value.role) || !isText(value.enrollment_state)) return false
   const user = value.user
   const limited = value.limit_privileges_to_course_section
