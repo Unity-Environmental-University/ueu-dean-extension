@@ -2,15 +2,17 @@
 
 ---
 
-## Unreleased
+## 2026-12-30 (v0.4.7)
+
+The install and update guides now identify the Chrome and Firefox downloads by name and explain how to keep Chrome’s extension folder in the same location. Extension behavior is unchanged.
+
+---
+
+## 2026-07-14 (v0.4.6)
 
 ### What's new
 
 - **Firefox artifacts now ship as beta.** Every release now includes a Firefox zip alongside the Chrome one. Firefox isn't signed yet, so it only loads temporarily (until Firefox restarts) via `about:debugging` — see the Firefox section of the [install guide](install.html#firefox) for the honest version of what that means day to day. Chrome remains the supported browser for daily use.
-
----
-
-## 2026-07-14 (v0.4.6-beta)
 
 ### What's fixed
 

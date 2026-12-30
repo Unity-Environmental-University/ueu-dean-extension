@@ -231,7 +231,7 @@ footer {
 
 <div class="page-header">
   <div class="eyebrow">Update</div>
-  <span class="version-badge">Latest: v0.4.6</span>
+  <span class="version-badge">Latest: v0.4.7</span>
   <h1>Two minutes<br>to update.</h1>
   <p class="setup-line">You saw a yellow banner in Dean Tools saying a new version is ready. Here's how to get it.</p>
 </div>
@@ -242,8 +242,8 @@ footer {
     <div class="step-number">01</div>
     <div class="step-body">
       <h2>Download the new version</h2>
-      <p>Go to the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a>. Click the <strong>.zip</strong> file under the newest version to download it.</p>
-      <p class="note">Ignore the files labelled "Source code" — you want the .zip above them.</p>
+      <p>Open the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases/latest">latest release</a>. Under <strong>Assets</strong>, download <strong>ueu-dean-tools-chrome.zip</strong>.</p>
+      <p class="note">Skip the Firefox download and both source code files.</p>
     </div>
   </div>
 
@@ -251,18 +251,17 @@ footer {
     <div class="step-number">02</div>
     <div class="step-body">
       <h2>Replace the old folder</h2>
-      <p>Find the <strong>Dean Tools</strong> folder on your Desktop (where you put it when you first installed). <strong>Delete it</strong> — drag it to the trash.</p>
-      <p>Then double-click the zip you just downloaded. Drag the new <strong>Dean Tools</strong> folder to your Desktop — same name, same place.</p>
+      <p>Unzip the download into a new folder. Check that <span class="path">manifest.json</span> is directly inside it. Rename your current extension folder to keep a backup.</p>
+      <p>Give the new folder the exact name and location the old one had. For example, if Chrome used <strong>Dean Tools</strong> on your Desktop, put the new <strong>Dean Tools</strong> folder there.</p>
       <div class="step-visual">
         <svg viewBox="0 0 580 110" xmlns="http://www.w3.org/2000/svg">
           <rect width="580" height="110" fill="#f6f8fa"/>
-          <!-- Old folder being deleted -->
+          <!-- Backup folder -->
           <rect x="36" y="16" width="160" height="36" rx="5" fill="white" stroke="#d0d7de" stroke-width="1" opacity="0.35"/>
           <rect x="48" y="24" width="18" height="14" rx="2" fill="#A08070" opacity="0.3"/>
           <rect x="48" y="22" width="10" height="5" rx="1.5" fill="#A08070" opacity="0.2"/>
-          <text x="74" y="36" font-family="system-ui, sans-serif" font-size="11" fill="#A08070" opacity="0.5">Dean Tools</text>
-          <line x1="36" y1="16" x2="196" y2="52" stroke="#D94F2A" stroke-width="1" opacity="0.3"/>
-          <text x="100" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#A08070">delete this</text>
+          <text x="74" y="36" font-family="system-ui, sans-serif" font-size="11" fill="#A08070" opacity="0.9">Dean Tools backup</text>
+          <text x="100" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#A08070">keep as a backup</text>
           <!-- Arrow -->
           <line x1="216" y1="34" x2="276" y2="34" stroke="#B87D2A" stroke-width="1.5"/>
           <polygon points="276,30 284,34 276,38" fill="#B87D2A"/>
@@ -293,7 +292,7 @@ footer {
           <rect x="40" y="22" width="36" height="36" rx="6" fill="#2d6a4f"/>
           <text x="58" y="46" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="white">U</text>
           <text x="88" y="40" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#202124">UEU Dean Tools</text>
-          <text x="88" y="54" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.6</text>
+          <text x="88" y="54" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.7</text>
           <!-- Reload button -->
           <circle cx="480" cy="40" r="16" fill="white" stroke="#1B7A68" stroke-width="2"/>
           <path d="M474 40 a8 8 0 1 1 2 6" stroke="#1B7A68" stroke-width="2" fill="none" stroke-linecap="round"/>
