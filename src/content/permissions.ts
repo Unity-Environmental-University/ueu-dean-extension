@@ -28,7 +28,7 @@ const defaults: Permissions = {
 
 export async function getPermissions(): Promise<Permissions> {
   const result = await browser.storage.local.get(STORAGE_KEY)
-  return { ...defaults, ...result[STORAGE_KEY] }
+  return { ...defaults, ...result[STORAGE_KEY] as Partial<Permissions> }
 }
 
 export async function setPermissions(perms: Partial<Permissions>): Promise<Permissions> {
@@ -51,7 +51,7 @@ export interface Settings {
 
 export async function getSettings(): Promise<Settings> {
   const result = await browser.storage.local.get(SETTINGS_KEY)
-  return { supportCanvasId: __SUPPORT_CANVAS_ID__, ...result[SETTINGS_KEY] }
+  return { supportCanvasId: __SUPPORT_CANVAS_ID__, ...result[SETTINGS_KEY] as Partial<Settings> }
 }
 
 export async function saveSettings(settings: Partial<Settings>): Promise<Settings> {

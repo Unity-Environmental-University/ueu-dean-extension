@@ -14,6 +14,12 @@ Download `ueu-dean-tools-chrome.zip` from the [latest release](https://github.co
 
 Firefox artifacts now ship as beta (temporary-load only, until a signed AMO build exists) — see the Firefox section of the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html#firefox).
 
+### Reading lookup warnings
+
+A Salesforce roster warning means Dean Tools could not verify the full participant list. Canvas rows can still appear. An empty Salesforce list, missing Canvas IDs, conflicting identities and a failed query have separate warnings. Student links require one matching Contact and a verified Person Account. If two enrollments could supply different scores, Dean Tools withholds the score until the offering identifies one enrollment.
+
+On a Case, check the participant and course if student links are withheld. Dean Tools does not infer the student from a requester, name or email. Opening messages requests that Canvas preserve unread state. **Copy diagnostic** and **Report issue** include only the build, error flag and counts. Leave names, IDs and grades out of feedback.
+
 ## For developers
 
 ```bash
@@ -55,6 +61,12 @@ Use separate folders. The version numbers can match. Check the name, icon and lo
 The local manifest allows HTTP loopback only. The course URL filter, runtime origin checks and extension connection policy restrict use to port 8900. The preview does not register the production shortcuts, Salesforce bridge or native messaging. The normal Chrome and Firefox release jobs use only `dist/chrome/` and `dist/firefox/`. Keep `dist-local/` out of release archives.
 
 Both commands check generated artifacts. To repeat the checks without rebuilding, run `node build/verify.mjs local` or `node build/verify.mjs production` (both production browsers required).
+
+### Verifying lookup changes
+
+Run `npm run typecheck` and `npm test` with installed dependencies. The tagged release workflow checks out pinned sibling revisions and runs both checks before packaging. The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
+
+Before release, use an authorized sandbox with a dean role to confirm the offering and Contact references, Person Account field access and an unread test thread. Verify native grade editing on intended synthetic student rows separately from LTI passback. A section receipt verifies enrollment and dates only. Recheck after a parent-course date reset. Never use a real grade as a test.
 
 ### Publishing a release
 

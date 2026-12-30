@@ -204,11 +204,10 @@ function HistoryCard(props: { case: PriorCase; currentCaseNumber: string | null 
       <Show when={c.courseCode || c.courseName || c.termName}>
         <div class="ueu-history-card-course">
           <Show when={c.courseCode || c.courseName}>
-            {() => {
-              const label = c.courseCode ?? c.courseName!
+            {label => {
               return c.courseOfferingId
-                ? <a href={`/lightning/r/hed__Course_Offering__c/${c.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label}</a>
-                : <span class="ueu-history-course">{label}</span>
+                ? <a href={`/lightning/r/hed__Course_Offering__c/${c.courseOfferingId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-history-course ueu-history-course-link">{label()}</a>
+                : <span class="ueu-history-course">{label()}</span>
             }}
           </Show>
           <Show when={c.termName}>

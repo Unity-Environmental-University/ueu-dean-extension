@@ -32,7 +32,7 @@ src/
       account.ts                — Student/instructor Account page loader.
       account-cases.ts          — Recent cases list for a student (bounded, sorted newest-first).
       canvas-messages.ts        — Canvas conversations between a student and an optional instructor.
-      course-offering.ts        — CourseOffering page loader. Canvas roster primary, joined to SF Contacts strictly by Canvas User ID. Unmatched enrollments surface a loud roster-mismatch error. (Known v0.4.5 limitation: the SF SOQL relationship name to traverse Contact via CourseOfferingParticipant needs HEDA-aware path — currently all rosters show 100% unmatched. Fix pending verified SF schema.)
+      course-offering.ts        — CourseOffering roster. sf/participants.ts resolves reference metadata and batches Contact and Person Account reads. Preserve distinct source and conflict warnings.
 
     sf/      — Salesforce integration layer (4 src + 1 test)
       api.ts                    — REST client; routes through background. (Was sfapi.ts.)
@@ -56,7 +56,7 @@ src/
     CourseOfferingView.tsx  — Course roster with grades.
     useStore.ts             — Reactive accessor factory for shared state.
     caseViewHelpers.ts      — Acronym helper, incident labels.
-    safe-text.ts            — FERPA-safe hashing for diagnostics.
+    diagnostic.ts           — Shared allowlist of build metadata, flags and event counts for support exports.
     format.ts               — Score formatting, LDA formatting, color helpers.
 ```
 
@@ -72,9 +72,9 @@ src/
 
 **Canvas API auth.** Cookie-based, not OAuth. Background script reads `_csrf_token` from `unity.instructure.com`. No API keys in the extension. Session check via `canvas-session-check` message type.
 
-**Identity joins.** When matching a person between SF and Canvas, use the Canvas User ID (stored on SF Account as `Canvas_User_ID__pc` and on SF Contact as `Canvas_User_ID__c`) as the identity key. Canvas enrollment records carry the same `user_id` — an id↔id comparison cannot collide. **Do not fall back to email or name matching** unless the SF record has no Canvas User ID declared (the "bootstrap" case, where email → Canvas search_users is used strictly with `findExactEmailMatch`). Name-joins and loose email-joins silently produce wrong-student bugs; if the declared Canvas ID doesn't match, surface a loud error rather than guessing.
+**Identity joins.** Reconcile declared IDs before publishing actions. Validate enrollment ID, course, role and user. Reject conflicting IDs, incomplete rosters and ambiguous Contact matches. Never use student names or email for identity. Instructor bootstrap requires one exact course-scoped email or login match.
 
-**HEDA managed package on this org.** SF objects in this codebase use the `hed__` prefix for the Higher Education Data Architecture package — e.g. `hed__Contact__c` (FK on CourseOfferingParticipant), `hed__Contact__r` (traversal), `hed__Course_Offering__c`, `hed__Term__c`, `hed__Term__r.Name`. Loaders that traverse relationships need the `hed__` prefix to match the org's schema. The case-loader's `pick(cop, "ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c")` pattern is the right defensive shape: try the HEDA name first, then standard fallbacks. When in doubt about a relationship name, check `field-observer` / `pick` patterns in case/load.ts or grep for prior known-working SOQL — do NOT guess.
+**Salesforce schema.** Use describe metadata to verify offering and Contact reference fields. Do not assume a relationship traversal based on the field label or a package prefix. Test denied fields and incomplete results.
 
 **Telos and Arete in file headers.** Files in src/content/ carry a top JSDoc block with three labeled lines: a one-line description (what it does), a Telos (what the file is for), and an Arete (what excellence at being this file looks like). The Arete can be aspirational — a file in known violation of its own arete is legible signal, not embarrassment (bridge.ts is the canonical example). Convention is documented in `~/repos/agent-frames/lings/hatchery-accounting.md` including the celebrated-suppression test ("is the failure hidden from a caller still listening?") and the cap-of-5 rule for directory-level Telos.
 

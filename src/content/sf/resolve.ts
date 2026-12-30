@@ -57,9 +57,10 @@ export function createDiagLog(): DiagLog {
 /** Try multiple field name variants — SF custom fields are unpredictable */
 export function pick(log: DiagLog, record: Record<string, unknown>, ...keys: string[]): string | null {
   for (const k of keys) {
-    if (!Object.hasOwn(record, k)) continue
-    const v = record[k]
-    if (v != null && v !== "") {
+    const v = Object.hasOwn(record, k) ? record[k] : k.split(".").reduce<unknown>((value, key) =>
+      value && typeof value === "object" && Object.hasOwn(value, key)
+        ? (value as Record<string, unknown>)[key] : undefined, record)
+    if (v != null && typeof v !== "object" && v !== "") {
       log.push({ type: "pick-hit", detail: `key:${k}`, field: k })
       return String(v)
     }
@@ -83,7 +84,7 @@ export function makeFieldAccessor(log: DiagLog, record: Record<string, unknown>,
       const info = fieldMap.get(label.toLowerCase())
       if (info) {
         const v = record[info.name]
-        if (v != null && v !== "") {
+        if (v != null && typeof v !== "object" && v !== "") {
           log.push({ type: "field-hit", detail: `"${label}" → ${info.name}`, field: info.name, label })
           return String(v)
         }

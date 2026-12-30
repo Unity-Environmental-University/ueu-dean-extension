@@ -1,3 +1,4 @@
+import { readId } from "../identity"
 /**
  * Load Account — integration layer for the student/instructor Account page.
  *
@@ -61,7 +62,9 @@ export async function loadAccountCourses(
   if (deps.isStale()) return empty
 
   // 2. Extract Canvas User ID
-  const canvasUserId = diagnostics.pick(account, "Canvas_User_ID__pc", "Canvas_User_ID__c", "CanvasUserId__c", "Canvas_ID__c")
+  let canvasUserId
+  try { canvasUserId = readId(account, "user", "Canvas_User_ID__pc", "Canvas_User_ID__c", "CanvasUserId__c", "Canvas_ID__c") }
+  catch { return { ...empty, error: "Check the Canvas identifiers on this Account." } }
   const accountName = diagnostics.pick(account, "Name")
 
   if (!canvasUserId) {
@@ -95,40 +98,26 @@ export async function loadAccountCourses(
     }>>(
       `/api/v1/users/${canvasUserId}/enrollments?type[]=StudentEnrollment&state[]=active&state[]=completed&include[]=last_activity&per_page=100`
     )
-    // Build a map of course_id → last_activity_at (string keys for safe comparison)
-    const ldaMap = new Map<string, string>()
-    for (const e of enrollments) {
-      if (e.last_activity_at) ldaMap.set(String(e.course_id), e.last_activity_at)
+    // Keep activity distinct from enrollment status. No inferred role or active state.
+    const latest = new Map<number, string>()
+    for (const row of enrollments) {
+      const date = row.last_activity_at
+      if (row.type !== "StudentEnrollment" || !date || !Number.isFinite(Date.parse(date))) continue
+      const previous = latest.get(row.course_id)
+      if (!previous || Date.parse(date) > Date.parse(previous)) latest.set(row.course_id, date)
     }
-    diagnostics.add("lda-fetch", `${enrollments.length} enrollment(s), ${ldaMap.size} with LDA`)
-    // Inject LDA into course enrollment data
-    let injected = 0
     for (const course of courses) {
-      const lda = ldaMap.get(String(course.id))
-      if (lda) {
-        if (course.enrollments && course.enrollments.length > 0) {
-          for (const enrollment of course.enrollments) {
-            if (!enrollment.last_activity_at) {
-              enrollment.last_activity_at = lda
-              injected++
-            }
-          }
-        } else {
-          // No embedded enrollments — create a synthetic one with just LDA
-          course.enrollments = [{
-            type: "StudentEnrollment",
-            enrollment_state: "active",
-            computed_current_score: null,
-            computed_final_score: null,
-            computed_current_grade: null,
-            computed_final_grade: null,
-            last_activity_at: lda,
-          }]
-          injected++
-        }
-      }
+      const date = latest.get(course.id)
+      if (!date) continue
+      const students = course.enrollments?.filter(e => e.type === "StudentEnrollment" || e.type === "student") ?? []
+      if (students.length === 1) students[0].last_activity_at ??= date
+      if (!course.enrollments?.length) course.enrollments = [{
+        type: "StudentEnrollment", enrollment_state: "unknown", last_activity_at: date,
+        computed_current_score: null, computed_final_score: null,
+        computed_current_grade: null, computed_final_grade: null,
+      }]
     }
-    diagnostics.add("lda-inject", `${injected} course(s) updated`)
+    diagnostics.add("lda-fetch", String(latest.size))
   } catch (e) {
     diagnostics.add("lda-error", `Enrollment LDA fetch failed: ${e instanceof Error ? e.message : String(e)}`)
   }

@@ -17,7 +17,7 @@ export type Review = {
   start: string
   teachers: Teacher[]
 }
-export type Request = { course: number; review?: Review; enrollment?: number; deadline?: string }
+export type Request = { course: number; origin?: string; offeringId?: string; review?: Review; enrollment?: number; deadline?: string }
 
 export function localDay(zone: string, date = new Date()) {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(date)

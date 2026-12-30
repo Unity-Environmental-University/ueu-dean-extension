@@ -84,9 +84,10 @@ export function findExactEmailMatch(
   email: string,
 ): { id: number; name: string } | null {
   const lower = email.toLowerCase()
-  return users.find(u =>
+  const matches = users.filter(u =>
     u.email?.toLowerCase() === lower || u.login_id?.toLowerCase() === lower
-  ) ?? null
+  )
+  return lower && new Set(matches.map(u => u.id)).size === 1 && Number.isSafeInteger(matches[0].id) && matches[0].id > 0 ? matches[0] : null
 }
 
 /** Extract a course code like "BIO101 - 01" from a course offering name */

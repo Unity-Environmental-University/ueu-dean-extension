@@ -1,3 +1,4 @@
+import browser from "webextension-polyfill"
 /**
  * Rhizome bridge — sends observations to the native messaging host,
  * which writes them as edges into the rhizome-alkahest graph.
@@ -17,20 +18,11 @@ export interface Observation {
 }
 
 async function send(msg: object): Promise<unknown> {
-  return new Promise((resolve) => {
-    try {
-      chrome.runtime.sendNativeMessage(NATIVE_HOST, msg, (response) => {
-        if (chrome.runtime.lastError) {
-          // Native host not installed — silent, not an error for the dean
-          resolve(null)
-          return
-        }
-        resolve(response)
-      })
-    } catch {
-      resolve(null)
-    }
-  })
+  try {
+    return await browser.runtime.sendNativeMessage(NATIVE_HOST, msg)
+  } catch {
+    return null
+  }
 }
 
 export async function observe(obs: Observation): Promise<void> {

@@ -1,9 +1,13 @@
 import { createSignal, createResource, For, Show } from "solid-js"
-import { fetchJson, fetchAllPages, type CourseData, type AccountData } from "@ueu/canvas-alkahest"
+import browser from "webextension-polyfill"
+import { fetchJson, fetchAllPages } from "@ueu/canvas-alkahest"
 
 import { CANVAS_URL, LOCAL_PREVIEW } from "../constants"
 const CANVAS = CANVAS_URL
 const cfg = { baseUrl: CANVAS }
+
+interface CourseData { id: number; course_code: string; name: string }
+interface AccountData { id: number }
 
 interface CanvasUser {
   id: number
@@ -189,7 +193,7 @@ export function Popup() {
           <For each={results()!.people}>
             {(user) => (
               <li
-                onClick={() => chrome.tabs.create({ url: `${CANVAS}/users/${user.id}` })}
+                onClick={() => browser.tabs.create({ url: `${CANVAS}/users/${user.id}` })}
                 style={{ padding: "0.35rem 0.5rem", cursor: "pointer", "border-radius": "4px", display: "flex", "align-items": "baseline", gap: "0.5rem" }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "#f0f0f0")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -210,7 +214,7 @@ export function Popup() {
           <For each={results()!.courses}>
             {(course) => (
               <li
-                onClick={() => chrome.tabs.create({ url: `${CANVAS}/courses/${course.id}` })}
+                onClick={() => browser.tabs.create({ url: `${CANVAS}/courses/${course.id}` })}
                 style={{ padding: "0.4rem 0.5rem", cursor: "pointer", "border-radius": "4px" }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "#f0f0f0")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

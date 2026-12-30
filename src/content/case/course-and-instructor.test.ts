@@ -9,7 +9,7 @@ import { makeTestCaseDeps } from "../../test-utils"
 describe("resolveCanvasFromCo", () => {
   it("prop: CO with Canvas_Course_ID__c returns the ID", async () => {
     await fc.assert(fc.asyncProperty(
-      fc.stringMatching(/^[0-9]{1,10}$/),
+      fc.stringMatching(/^[1-9][0-9]{0,9}$/),
       async (canvasCourseId) => {
         const { deps } = makeTestCaseDeps({
           records: { CourseOffering: { Name: "BIO 101", Canvas_Course_ID__c: canvasCourseId } },

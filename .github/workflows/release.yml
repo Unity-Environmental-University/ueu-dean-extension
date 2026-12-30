@@ -23,8 +23,10 @@ jobs:
       - name: Clone sibling dependencies
         run: |
           cd ..
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/alkahest-ts.git
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/ueu-canvas-alkahest.git
+          git clone --no-checkout https://github.com/${{ github.repository_owner }}/alkahest-ts.git
+          git -C alkahest-ts checkout --detach 33c9d970cc20215204568c796b409e31793ad476
+          git clone --no-checkout https://github.com/${{ github.repository_owner }}/ueu-canvas-alkahest.git
+          git -C ueu-canvas-alkahest checkout --detach 8e889d5971fee883fedea71cc412bd0c6350cb70
 
       - name: Build sibling dependencies
         run: |
@@ -32,6 +34,8 @@ jobs:
           cd ../ueu-canvas-alkahest && npm install && npm run build --if-present
 
       - run: npm install
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
       # Package as zip for Chrome Web Store and Firefox Add-ons

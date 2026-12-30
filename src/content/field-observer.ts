@@ -77,15 +77,6 @@ function extractValue(container: Element): string | null {
   return null
 }
 
-/** Check if a section header exists */
-function hasSection(name: string): boolean {
-  const h3s = document.querySelectorAll("h3")
-  for (const h3 of h3s) {
-    if (h3.textContent?.trim().includes(name)) return true
-  }
-  return false
-}
-
 /** Scan the DOM and fire/defire triggers */
 function scan() {
   // Collect all visible field labels

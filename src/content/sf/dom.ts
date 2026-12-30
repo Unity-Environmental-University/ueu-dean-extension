@@ -32,11 +32,6 @@ function deepQueryAll(root: Node, selector: string): Element[] {
   return results
 }
 
-function deepQueryOne(root: Node, selector: string): Element | null {
-  const results = deepQueryAll(root, selector)
-  return results[0] ?? null
-}
-
 export interface SalesforcePageContext {
   recordId: string | null
   courseId: string | null

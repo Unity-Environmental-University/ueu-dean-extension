@@ -39,7 +39,7 @@ function caseRecord(overrides: Record<string, unknown> = {}): Record<string, unk
 
 describe("loadCase: dishonesty path", () => {
   it("resolves case → COP → CO → Canvas course → student → instructor → prior cases", async () => {
-    const { deps, patches, diagnostics } = makeTestCaseDeps({
+    const { deps, patches } = makeTestCaseDeps({
       records: {
         Case: caseRecord({
           Course_Offering_Participant__c: "COP001",
@@ -51,8 +51,8 @@ describe("loadCase: dishonesty path", () => {
         }),
         CourseOfferingParticipant: {
           CourseOfferingId: "CO001",
-          Canvas_Enrollment_ID__c: "ENR100",
-          ParticipantContactId: "003CONTACT",
+          Canvas_Enrollment_ID__c: "100",
+          ParticipantContactId: "003TESTCONTACT",
           ParticipantAccountId: "001ACCOUNT",
         },
         CourseOffering: {
@@ -64,7 +64,7 @@ describe("loadCase: dishonesty path", () => {
           Name: "Student Name",
         },
       },
-      canvasResults: [],
+      canvasResults: [[{id:100,course_id:500,type:"StudentEnrollment",user_id:42}]],
       queryResults: [
         // loadPriorCases
         { records: [] },
@@ -111,7 +111,7 @@ describe("loadCase: grade appeal path", () => {
         }),
         CourseOfferingParticipant: {
           CourseOfferingId: "CO001",
-          ParticipantContactId: "003CONTACT",
+          ParticipantContactId: "003TESTCONTACT",
         },
         CourseOffering: {
           Name: "ENG 201 Spring 2026",
@@ -249,7 +249,7 @@ describe("loadCase: error handling", () => {
 describe("loadCase: prior cases", () => {
   it("fires prior cases query when contactId is available", async () => {
     let queriedSoql: string | null = null
-    const { deps, patches } = makeTestCaseDeps({
+    const { deps } = makeTestCaseDeps({
       records: {
         Case: caseRecord({ ContactId: "003MYCONTACT" }),
       },
@@ -299,4 +299,29 @@ describe("loadCase: describe failure", () => {
     expect(casePatch?.caseData?.caseNumber).toBe("00012345")
     expect(casePatch?.caseData?.status).toBe("Open")
   })
+})
+
+it("withholds combined history and Canvas actions when Case and participant disagree", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", ParticipantContactId: "003B" },
+    CourseOffering: { Canvas_Course_ID__c: "100" },
+    Contact: { Canvas_User_ID__c: "8" },
+  } })
+  let queries = 0
+  deps.sfQuery = async () => { queries++; return { records: [], done: true, totalSize: 0 } }
+  await loadCase("CASE", deps)
+  expect(queries).toBe(0)
+  expect(patches.some(p => p.canvas?.studentId)).toBe(false)
+  expect(patches.at(-1)?.error).toContain("reconciled")
+})
+
+it("blocks conflicting participant field aliases even when the first matches the Case", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", ParticipantContactId: "003A", hed__Contact__c: "003B" },
+  } })
+  await loadCase("CASE", deps)
+  expect(patches.at(-1)?.error).toContain("reconciled")
+  expect(patches.some(p => p.canvas || p.loadingPriorCases)).toBe(false)
 })

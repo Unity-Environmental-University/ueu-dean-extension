@@ -33,6 +33,7 @@ vi.mock("webextension-polyfill", () => ({
       sendMessage: vi.fn().mockResolvedValue({}),
     },
     storage: {
+      onChanged: { addListener: vi.fn() },
       local: {
         get: vi.fn().mockResolvedValue({ ueu_permissions: { sfApi: true } }),
         set: vi.fn().mockResolvedValue(undefined),
@@ -152,4 +153,33 @@ describe("core.ts navigation dispatch", () => {
     // previous Case page — clearAllPageState() is the sole authority here.
     expect(core.state.caseData).toBeNull()
   })
+})
+
+describe("pending lookup invalidation", () => {
+  it.each(["/lightning/r/Case/CASE_BBB/view", "/lightning/page/home", "revoke"])(
+    "drops a delayed Case after %s", async target => {
+      vi.useFakeTimers()
+      vi.resetModules()
+      try {
+        window.history.pushState({}, "", "/lightning/r/Case/CASE_AAA/view")
+        const core = await import("./core")
+        const api = await import("./sf/api")
+        const browser = (await import("webextension-polyfill")).default
+        let finish!: (value: unknown) => void
+        vi.mocked(api.getRecord).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        core.startWatching()
+        await flush()
+        expect(finish).toBeDefined()
+        if (target === "revoke") {
+          vi.mocked(browser.storage.local.get).mockResolvedValueOnce({})
+          const changed = vi.mocked(browser.storage.onChanged.addListener).mock.calls.at(-1)![0]
+          changed({ ueu_permissions: {} }, "local")
+        } else window.history.pushState({}, "", target)
+        await flush()
+        finish(CASE_RECORDS.CASE_AAA)
+        await flush()
+        expect(core.state.caseData?.contactId ?? null).toBe(target.includes("BBB") ? "003BBB" : null)
+        expect(core.state.caseRaw).not.toBe(CASE_RECORDS.CASE_AAA)
+      } finally { vi.useRealTimers() }
+    })
 })

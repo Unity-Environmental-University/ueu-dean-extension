@@ -1,3 +1,7 @@
+import type { Request } from "../grading"
+import { verifyOffering } from "./offering"
+import { nextCanvasPath } from "../pagination"
+import { getPermissions } from "../content/permissions"
 /**
  * Background service worker.
  * Handles extension lifecycle, message routing, and SF API proxying.
@@ -34,6 +38,7 @@ function getApiHost(lightningHost: string): string {
 }
 
 async function sfApiFetch(sfHost: string, path: string): Promise<unknown> {
+  if (!(await getPermissions()).sfApi) throw new Error("Salesforce access revoked")
   const apiHost = getApiHost(sfHost)
 
   // Try cookie-based auth first (background script can read cookies for the API domain)
@@ -85,10 +90,21 @@ async function canvasApiFetch(path: string, options: { method?: string; body?: u
     throw new Error(`Canvas API ${res.status}: ${path} — ${text.slice(0, 200)}`)
   }
 
-  return res.json()
+  const data = await res.json()
+  if (method !== "GET") return data
+  return { data, next: nextCanvasPath(res.headers.get("Link"), CANVAS_URL, path) }
 }
 
-browser.runtime.onMessage.addListener((message, _sender) => {
+type Incoming = { type: "grading-access"; input: Request }
+  | { type: "grading-tab" | "canvas-session-check" }
+  | { type: "sf-api"; sfHost: string; path: string }
+  | { type: "canvas-api"; path: string }
+  | { type: "canvas-message"; recipientId: string; subject: string; body: string }
+  | { type: "rhizome-query"; subject: string }
+  | { type: "rhizome-observe" } & Parameters<typeof observe>[0]
+
+browser.runtime.onMessage.addListener((raw: unknown, _sender: browser.Runtime.MessageSender) => {
+  const message = raw as Incoming
   if (message.type === "grading-tab") return hasCanvasTab()
   if (message.type === "grading-access") {
     const url = new URL(_sender.tab?.url || "about:blank")
@@ -97,18 +113,30 @@ browser.runtime.onMessage.addListener((message, _sender) => {
     const offering = url.protocol === "https:" && /\.(salesforce|force)\.com$/.test(url.hostname) &&
       /^\/lightning\/r\/(CourseOffering|hed__Course_Offering__c)\/[a-zA-Z0-9]+\/view\/?$/.test(url.pathname)
     if (!settings && !offering) return Promise.resolve({ error: "Reopen the course and try again." })
-    return grading(message.input).catch((e: unknown) => ({
+    const tabId = _sender.tab?.id
+    if (tabId == null || _sender.frameId !== 0) return Promise.resolve({ error: "Reopen this course." })
+    const current = async () => (await browser.tabs.get(tabId)).url
+    const guard = async () => {
+      if (offering) await verifyOffering(message.input, current, sfApiFetch)
+      else if (message.input.offeringId || await current() !== url.href) throw new Error("Course page changed.")
+    }
+    return grading(message.input, guard).catch((e: unknown) => ({
       error: e instanceof Error ? e.message : "Canvas unavailable.",
     }))
   }
   if (message.type === "sf-api") {
     const { sfHost, path } = message as { sfHost: string; path: string }
+    if (!_sender.tab?.url || new URL(_sender.tab.url).host !== sfHost ||
+        !/\.(salesforce|force)\.com$/.test(sfHost)) return Promise.resolve({ error: "Check Salesforce origin" })
     return sfApiFetch(sfHost, path)
   }
 
   if (message.type === "canvas-api") {
     const { path } = message as { path: string }
-    return canvasApiFetch(path)
+    return getPermissions().then(p => {
+      if (!p.sfApi) throw new Error("Salesforce access revoked")
+      return canvasApiFetch(path)
+    })
   }
 
   if (message.type === "canvas-message") {

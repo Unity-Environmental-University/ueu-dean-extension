@@ -195,7 +195,7 @@ describe("loadCase", () => {
         }),
         CourseOfferingParticipant: {
           CourseOfferingId: "CO002",
-          ParticipantContactId: "003STUDENT",
+          ParticipantContactId: "003CONTACT",
           Canvas_Enrollment_ID__c: "ENR123",
         },
         CourseOffering: { Name: "MATH 301", Canvas_Course_ID__c: "777" },

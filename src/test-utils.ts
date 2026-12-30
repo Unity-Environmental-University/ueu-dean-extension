@@ -174,6 +174,7 @@ export const arbCanvasCourseSet: fc.Arbitrary<CanvasCourse[]> = fc
 
 export const arbCaseListRecord: fc.Arbitrary<CaseListRecord> = fc.record({
   Id: fc.string({ minLength: 15, maxLength: 18 }),
+  Subject: fc.constant(null),
   CaseNumber: fc.stringMatching(/^[0-9]{5,8}$/),
   Type: fc.constantFrom(...CASE_TYPES),
   SubType__c: fc.option(fc.string({ minLength: 1 }), { nil: null }),

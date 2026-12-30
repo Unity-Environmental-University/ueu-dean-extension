@@ -1,14 +1,13 @@
+import browser from "webextension-polyfill"
 /**
  * FeedbackFooter — close button, docs link, and feedback form.
  */
 
 import { createSignal, Show } from "solid-js"
-import browser from "webextension-polyfill"
 
 export function FeedbackFooter(props: {
   onClose: () => void
   buildDiagnosticText: () => string
-  caseTag: () => string
 }) {
   const [feedbackOpen, setFeedbackOpen] = createSignal(false)
   const [feedbackText, setFeedbackText] = createSignal("")
@@ -20,13 +19,13 @@ export function FeedbackFooter(props: {
     const email = (typeof __FEEDBACK_EMAIL__ !== "undefined" ? __FEEDBACK_EMAIL__ : "") as string
     if (!email) return
 
-    const subject = `Dean Tools feedback${props.caseTag()}`
+    const subject = `Dean Tools feedback`
     const telemetry = props.buildDiagnosticText()
     const body = [
       text,
       "",
       "---",
-      "If you have a screenshot, please attach it to this email.",
+      "Please omit student identifiers and private records.",
       "",
       telemetry,
     ].join("\n")

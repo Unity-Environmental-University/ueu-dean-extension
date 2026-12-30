@@ -1,3 +1,4 @@
+import { nextCanvasPath } from "../pagination"
 import browser from "webextension-polyfill"
 import { CANVAS_URL } from "../constants"
 import { boundary, localDay, tabHint, type Request, type Review, type Teacher } from "../grading"
@@ -62,16 +63,18 @@ async function request(path: string, method = "GET", body?: object) {
         : "Canvas could not complete the request.",
   )
   const data = await response.json()
-  return { data, more: /rel="next"/.test(response.headers.get("Link") || "") }
+  return { data, next: nextCanvasPath(response.headers.get("Link"), CANVAS_URL, "/api/v1" + path) }
 }
 
 async function list<T>(path: string): Promise<T[]> {
   const result: T[] = []
+  let cursor = path + "&per_page=100&page=1"
   for (let page = 1; page <= 50; page++) {
-    const { data, more } = await request(path + "&per_page=100&page=" + page)
+    const { data, next } = await request(cursor)
     check(Array.isArray(data), "Could not verify the Canvas roster.")
     result.push(...data)
-    if (!more) return result
+    if (!next) return result
+    cursor = next.slice("/api/v1".length)
   }
   throw new Error("Too many records to safely verify.")
 }
@@ -174,7 +177,8 @@ async function verifySection(id: number, section: number, teacher: Teacher) {
 }
 
 const busy = new Set<number>()
-export async function grading(input: Request) {
+export async function grading(input: Request, verifySource: () => Promise<void> = async () => {}) {
+  await verifySource()
   const { course: id, deadline } = input
   check(Number.isSafeInteger(id) && id > 0, "Missing Canvas course.")
   check(await hasCanvasTab(), tabHint)
@@ -207,9 +211,13 @@ export async function grading(input: Request) {
       end_at,
       restrict_enrollments_to_section_dates: true,
     }
+    const write = async (path: string, method: "POST" | "PUT", body: object) => {
+      await verifySource()
+      return request(path, method, body)
+    }
     let section = t.section
     if (!section) {
-      const { data } = await request("/courses/" + id + "/sections", "POST", { course_section })
+      const { data } = await write("/courses/" + id + "/sections", "POST", { course_section })
       section = data.id
     }
     check(section && Number.isSafeInteger(section), "Check the section in Canvas.")
@@ -222,7 +230,7 @@ export async function grading(input: Request) {
     )
     check(Date.parse(s.end_at) <= Date.parse(end_at), "The current deadline is later. No changes made.")
     if (Date.parse(s.end_at) < Date.parse(end_at)) {
-      await request("/sections/" + section, "PUT", { course_section })
+      await write("/sections/" + section, "PUT", { course_section })
     }
     async function readback() {
       const result = await verifySection(id, section!, t!)
@@ -235,7 +243,7 @@ export async function grading(input: Request) {
       return result.member
     }
     if (!(await readback())) {
-      await request("/sections/" + section + "/enrollments", "POST", {
+      await write("/sections/" + section + "/enrollments", "POST", {
         enrollment: {
           user_id: t.id,
           type: "TeacherEnrollment",

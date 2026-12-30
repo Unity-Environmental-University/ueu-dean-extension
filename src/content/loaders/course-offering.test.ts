@@ -21,15 +21,17 @@ function makeDeps(overrides: Partial<{
       if (overrides.getRecordError) throw overrides.getRecordError
       return (overrides.co ?? { Name: "Test Course" }) as T
     },
-    sfQuery: async <T>(_soql: string) => {
+    participants: async () => {
       callCount++
       if (overrides.sfQueryError) throw overrides.sfQueryError
-      return { records: (overrides.sfStudents ?? []) as T[], totalSize: 0, done: true }
+      return (overrides.sfStudents ?? []) as Awaited<ReturnType<LoadCourseOfferingDeps["participants"]>>
     },
     canvasFetch: async <T>(_path: string): Promise<T> => {
       callCount++
       if (overrides.canvasFetchError) throw overrides.canvasFetchError
-      return (overrides.canvasEnrollments ?? []) as T
+      return (overrides.canvasEnrollments ?? []).map((row, i) => ({
+        id: i+1, type: "StudentEnrollment", course_id: Number(overrides.co?.Canvas_Course_ID__c), ...row as object,
+      })) as T
     },
     isStale: () => callCount > staleAfter,
   }
@@ -40,7 +42,7 @@ describe("loadCourseOffering", () => {
     const deps = makeDeps({
       co: { Name: "BIO 101 Fall 2025", Canvas_Course_ID__c: "500", Academic_Term_Display_Name__c: "F25" },
       sfStudents: [
-        { Id: "COP1", ParticipantContactId: "003A", Canvas_Enrollment_ID__c: "E1", Contact: { Name: "Alice", Email: "alice@unity.edu", Canvas_User_ID__c: "42" } },
+        { Id: "COP1", ParticipantContactId: "003A", Canvas_Enrollment_ID__c: "1", Contact: { AccountId: "001A", Name: "Alice", Email: "alice@unity.edu", Canvas_User_ID__c: "42" } },
       ],
       canvasEnrollments: [
         { user_id: 42, user: { name: "Alice" }, grades: { current_score: 92.5, current_grade: "A" }, last_activity_at: "2025-11-01T00:00:00Z", enrollment_state: "active" },
@@ -64,7 +66,7 @@ describe("loadCourseOffering", () => {
     const deps = makeDeps({
       co: { Name: "No Canvas Course" },
       sfStudents: [
-        { Id: "COP1", hed__Contact__c: "003A", hed__Contact__r: { Name: "Bob" } },
+        { Id: "COP1", ParticipantContactId: "003A", Contact: { AccountId: "001A", Name: "Bob" } },
       ],
     })
 
@@ -124,7 +126,7 @@ describe("loadCourseOffering", () => {
       async (staleAfter) => {
         const deps = makeDeps({
           co: { Name: "Stale", Canvas_Course_ID__c: "800" },
-          sfStudents: [{ Id: "COP1", hed__Contact__r: { Name: "Stale Student" } }],
+          sfStudents: [{ Id: "COP1", Contact: { AccountId: "001A", Name: "Stale Student" } }],
           canvasEnrollments: [{ user_id: 1, user: { name: "S" }, enrollment_state: "active" }],
           staleAfter,
         })
@@ -143,8 +145,8 @@ describe("loadCourseOffering", () => {
     const deps = makeDeps({
       co: { Name: "BIO 101", Canvas_Course_ID__c: "500" },
       sfStudents: [
-        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "E1", Contact: { Name: "John Smith", Email: "john.smith.a@unity.edu", Canvas_User_ID__c: "1" } },
-        { Id: "COP_B", ParticipantContactId: "003BBB", Canvas_Enrollment_ID__c: "E2", Contact: { Name: "John Smith", Email: "john.smith.b@unity.edu", Canvas_User_ID__c: "2" } },
+        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "1", Contact: { AccountId: "001A", Name: "John Smith", Email: "john.smith.a@unity.edu", Canvas_User_ID__c: "1" } },
+        { Id: "COP_B", ParticipantContactId: "003BBB", Canvas_Enrollment_ID__c: "2", Contact: { AccountId: "001A", Name: "John Smith", Email: "john.smith.b@unity.edu", Canvas_User_ID__c: "2" } },
       ],
       canvasEnrollments: [
         { user_id: 1, user: { name: "John Smith", login_id: "john.smith.a@unity.edu" }, grades: { current_score: 90, current_grade: "A" }, last_activity_at: null, enrollment_state: "active" },
@@ -168,7 +170,7 @@ describe("loadCourseOffering", () => {
     const deps = makeDeps({
       co: { Name: "BIO 101", Canvas_Course_ID__c: "500" },
       sfStudents: [
-        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "E1", Contact: { Name: "Alice", Email: "alice@unity.edu", Canvas_User_ID__c: "1" } },
+        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "1", Contact: { AccountId: "001A", Name: "Alice", Email: "alice@unity.edu", Canvas_User_ID__c: "1" } },
       ],
       canvasEnrollments: [
         { user_id: 1, user: { name: "Alice", login_id: "alice@unity.edu" }, grades: { current_score: 90, current_grade: "A" }, last_activity_at: null, enrollment_state: "active" },
@@ -190,14 +192,14 @@ describe("loadCourseOffering", () => {
     // Per-user diagnostic identifies which Canvas user didn't match.
     const mismatch = result.diagnostics.find(d => d.type === "student-id-mismatch")
     expect(mismatch).toBeDefined()
-    expect(mismatch?.detail).toContain("user_id=999")
+    expect(mismatch?.detail).not.toContain("999")
   })
 
   it("SF Contact missing Canvas_User_ID__c → counted in diagnostics, cannot enrich", async () => {
     const deps = makeDeps({
       co: { Name: "BIO 101", Canvas_Course_ID__c: "500" },
       sfStudents: [
-        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "E1", Contact: { Name: "Alice", Email: "alice@unity.edu" /* no Canvas_User_ID__c */ } },
+        { Id: "COP_A", ParticipantContactId: "003AAA", Canvas_Enrollment_ID__c: "1", Contact: { AccountId: "001A", Name: "Alice", Email: "alice@unity.edu" /* no Canvas_User_ID__c */ } },
       ],
       canvasEnrollments: [
         { user_id: 1, user: { name: "Alice", login_id: "alice@unity.edu" }, grades: { current_score: 90, current_grade: "A" }, last_activity_at: null, enrollment_state: "active" },
@@ -207,11 +209,11 @@ describe("loadCourseOffering", () => {
     const result = await loadCourseOffering("CO_NOID", deps)
 
     // SF row is present but unjoinable.
-    const warn = result.diagnostics.find(d => d.type === "co-enrichment")
+    const warn = result.diagnostics.find(d => d.type === "missing-canvas-id")
     expect(warn?.detail).toContain("no Canvas_User_ID__c")
     // Canvas user is unmatched → roster-mismatch error surfaces loudly.
     expect(result.students[0].contactId).toBeNull()
-    expect(result.error).toContain("Roster mismatch")
+    expect(result.error).toContain("lack a usable Canvas User ID")
   })
 
   it("prop: never throws", async () => {
@@ -231,4 +233,19 @@ describe("loadCourseOffering", () => {
       }
     ), { numRuns: 10 })
   })
+})
+
+it("does not choose between different Contacts or sections by row order", async () => {
+  const co = { Canvas_Course_ID__c: "100" }
+  const rows = ["003A", "003B"].map(ParticipantContactId => ({
+    ParticipantContactId, Contact: { Canvas_User_ID__c: "8", AccountId: "001A" },
+  }))
+  const student = { user_id: 8, grades: { current_score: 95 } }
+  for (const sfStudents of [rows, [...rows].reverse(), rows.slice(0, 1)]) {
+    const result = await loadCourseOffering("CO", makeDeps({
+      co, sfStudents, canvasEnrollments: sfStudents.length > 1 ? [student] : [student, student],
+    }))
+    expect(result.error).toContain("conflicting")
+    expect(result.students[0]).toMatchObject({ accountId: null, contactId: null, currentScore: null })
+  }
 })

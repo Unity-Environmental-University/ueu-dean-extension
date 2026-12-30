@@ -74,7 +74,7 @@ export function CanvasSection(props: {
               <Show when={c().lastActivityAt}>
                 <div class="ueu-lda-banner">
                   <span class="ueu-lda-label">Last activity in this course</span>
-                  <span class="ueu-lda-value">{formatLda(c().lastActivityAt)}</span>
+                  <span class="ueu-lda-value">{formatLda(c().lastActivityAt ?? null)}</span>
                 </div>
               </Show>
               <Show when={c().studentId}>

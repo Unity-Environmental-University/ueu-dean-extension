@@ -63,20 +63,22 @@ export async function loadCanvasConversations(
 
     // Fetch full messages for up to 5 conversations
     const conversations: CanvasConversation[] = []
+    let incomplete = false
     for (const item of list.slice(0, 5)) {
       if (deps.isStale()) break
       try {
         const detail = await deps.canvasFetch<CanvasConversation>(
-          `/api/v1/conversations/${item.id}?as_user_id=${studentCanvasId}`
+          `/api/v1/conversations/${item.id}?as_user_id=${studentCanvasId}&auto_mark_as_read=false`
         )
         conversations.push(detail)
       } catch {
+        incomplete = true
         // Fallback: include conversation without messages
         conversations.push({ ...item, messages: [] })
       }
     }
 
-    return { conversations, error: null }
+    return { conversations, error: incomplete ? "Some conversation details are unavailable." : null }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if (msg.includes("401") || msg.includes("403")) {

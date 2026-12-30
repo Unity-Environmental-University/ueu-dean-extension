@@ -54,14 +54,15 @@ export interface TermGroup {
   termId: number
   termName: string
   startAt: string | null
+  endAt?: string | null
   courses: CourseView[]
 }
 
 /** Extract the student enrollment from a course's enrollments array */
 function studentEnrollment(course: CanvasCourse): CanvasEnrollment | null {
   if (!course.enrollments?.length) return null
-  // Prefer StudentEnrollment, fall back to first
-  return course.enrollments.find(e => e.type === "StudentEnrollment") ?? course.enrollments[0]
+  const students = course.enrollments.filter(e => e.type === "StudentEnrollment" || e.type === "student")
+  return students.length === 1 ? students[0] : null
 }
 
 /** Transform a single Canvas course into a CourseView */
@@ -95,6 +96,7 @@ export function groupByTerm(courses: CanvasCourse[]): TermGroup[] {
         termId,
         termName: course.term?.name ?? `Term ${termId}`,
         startAt: course.term?.start_at ?? null,
+        endAt: course.term?.end_at ?? null,
         courses: [toCourseView(course)],
       })
     }
@@ -121,7 +123,7 @@ export function isCurrentTerm(term: TermGroup, now: Date = new Date()): boolean 
   if (!term.startAt) return false
   const start = new Date(term.startAt)
   // If term has started and either has no end or hasn't ended yet
-  return start <= now
+  return start <= now && (!term.endAt || now < new Date(term.endAt))
 }
 
 /** Most recent last_activity_at across all courses in all terms */

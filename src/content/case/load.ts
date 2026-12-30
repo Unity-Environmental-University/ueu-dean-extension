@@ -1,3 +1,4 @@
+import { sameRecord } from "../identity"
 /**
  * load-case.ts — orchestrator for case page loading.
  *
@@ -16,11 +17,11 @@
  * resolution in case-student-resolution.ts and case-course-and-instructor.ts.
  */
 
-import { makeFieldAccessor, createDiagLog, type DiagLog } from "../sf/resolve"
+import { makeFieldAccessor, createDiagLog } from "../sf/resolve"
 import { classifyIncident, buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./helpers"
 import { resolveCanvasAndStudent, resolveInstructor } from "./course-and-instructor"
 import type {
-  LoadCaseDeps, CasePatch, CaseData, CanvasState,
+  LoadCaseDeps, CaseData, CanvasState,
   DishonestyState, GradeAppealState,
 } from "./types"
 
@@ -40,14 +41,21 @@ async function resolveCopToCoId(copId: string, deps: LoadCaseDeps): Promise<{
   try {
     const cop = await deps.getRecord<Record<string, unknown>>("CourseOfferingParticipant", copId)
     deps.onUpdate({ copRaw: cop })
+    function reference(...fields: string[]) {
+      const values = fields.map(field => cop[field]).filter(value => value != null && value !== "")
+      const first = log.pick(cop, ...fields)
+      if (values.some(value => !first || typeof value !== "string" && typeof value !== "number" ||
+          !sameRecord(first, String(value)))) throw new Error("Participant references disagree")
+      return first
+    }
     const result = {
-      coId: log.pick(cop, "CourseOfferingId", "Course_Offering__c", "CourseOfferingId__c", "hed__Course_Offering__c", "Course_Offering_ID__c", "CourseOffering__c"),
-      enrollmentId: log.pick(cop, "Canvas_Enrollment_ID__c", "CanvasEnrollmentId__c"),
-      contactId: log.pick(cop, "ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c"),
-      accountId: log.pick(cop, "ParticipantAccountId", "AccountId"),
+      coId: reference("CourseOfferingId", "Course_Offering__c", "CourseOfferingId__c", "hed__Course_Offering__c", "Course_Offering_ID__c", "CourseOffering__c"),
+      enrollmentId: reference("Canvas_Enrollment_ID__c", "CanvasEnrollmentId__c"),
+      contactId: reference("ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c"),
+      accountId: reference("ParticipantAccountId", "AccountId"),
       preferredName: log.pick(cop, "Preferred_Student_Name__c", "PreferredName__c"),
     }
-    log.add("cop-resolved", `coId=${result.coId ?? "null"} preferredName=${result.preferredName ?? "null"} accountId=${result.accountId ?? "null"}`)
+    log.add("cop-resolved", "participant references read")
     deps.onUpdate({ diagnostics: log })
     deps.observeFields("CourseOfferingParticipant", log)
     return result
@@ -101,7 +109,7 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
       status: f("Status", "Status") ?? "unknown",
       contactName: f("Contact Name", "Contact_Name__c") ?? "",
       contactEmail: f("Contact Email", "Contact_Email__c", "ContactEmail", "SuppliedEmail") ?? "",
-      accountName: f("Account Name", "Contact_Name__c", "Contact_Preferred_Name__c") ?? "",
+      accountName: f("Account Name", "Account_Name__c", "Account.Name") ?? "",
       accountId: diagnostics.pick(rec, "AccountId") ?? null,
       contactId: rawContactId,
       type: f("Type", "Type") ?? "",
@@ -128,6 +136,15 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
     }
 
     const caseCoId = f("Course Offering", "Course_Offering__c", "CourseOffering__c")
+    const caseAccount = caseData.accountId
+    if ((copId && !copAccountId && !copContactId && !copEnrollmentId) ||
+        (rawContactId && copContactId && !sameRecord(rawContactId, copContactId)) ||
+        (caseAccount && copAccountId && !sameRecord(caseAccount, copAccountId)) ||
+        (caseCoId && copCoId && !sameRecord(caseCoId, copCoId)) ||
+        (copId && !copCoId)) {
+      deps.onUpdate({ loading: false, error: "Case and participant could not be reconciled. Check the student and course before proceeding." })
+      return
+    }
     const resolvedCoId = copCoId ?? caseCoId
 
     const incidentRaw = f("Incident Type", "Incident_Type__c", "Type_of_Incident__c", "Category__c")
@@ -151,8 +168,9 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
         canvas = await resolveCanvasAndStudent({
           coId: resolvedCoId,
           preferredName: copPreferredName,
-          accountId: copAccountId,
-          contactId: copContactId,
+          // A Case requester alone does not establish the student in a course.
+          accountId: copId ? copAccountId ?? caseAccount : null,
+          contactId: copId ? copContactId ?? rawContactId : null,
           enrollmentId: copEnrollmentId,
           onName: (name) => { if (!deps.isStale()) deps.onUpdate({ dishonesty: { ...dishonesty, courseOfferingName: name } }) },
           canvas,
@@ -180,32 +198,6 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
         instructorEmail: f("Instructor Email", "Instructor_Email__c"),
       }
       deps.onUpdate({ gradeAppeal })
-
-      if (resolvedCoId && !canvas) {
-        canvas = await resolveCanvasAndStudent({
-          coId: resolvedCoId,
-          preferredName: copPreferredName,
-          accountId: copAccountId,
-          contactId: copContactId,
-          enrollmentId: copEnrollmentId,
-          onName: (name) => { if (!deps.isStale()) deps.onUpdate({ gradeAppeal: { ...gradeAppeal, courseOfferingName: name } }) },
-          canvas,
-        }, deps)
-      }
-    }
-
-    if (deps.isStale()) return
-
-    if (resolvedCoId && !canvas) {
-      canvas = await resolveCanvasAndStudent({
-        coId: resolvedCoId,
-        preferredName: copPreferredName,
-        accountId: copAccountId,
-        contactId: copContactId,
-        enrollmentId: copEnrollmentId,
-        onName: () => {},
-        canvas,
-      }, deps)
     }
 
     if (deps.isStale()) return
@@ -229,11 +221,7 @@ export async function loadCase(recordId: string, deps: LoadCaseDeps): Promise<vo
 
     deps.onUpdate({ loading: false })
 
-    const resolvedContactId = rawContactId ?? copContactId
-    // Emit directly — the local `diagnostics` DiagLog was last flushed at L102 via
-    // `deps.onUpdate({ caseData, diagnostics })`. Adding to the array after that
-    // point doesn't propagate; a direct patch is the only way to surface this entry.
-    deps.onUpdate({ diagnostics: [{ type: "prior-cases-contact", detail: `rawContactId=${rawContactId ?? "null"} copContactId=${copContactId ?? "null"} resolved=${resolvedContactId ?? "null"}` }] })
+    const resolvedContactId = resolvedCoId && !canvas?.studentId ? null : rawContactId ?? copContactId
     if (resolvedContactId) {
       // Intentionally unawaited — same reasoning as resolveInstructor above.
       // loadPriorCases double-gates on deps.isStale() before each of its own

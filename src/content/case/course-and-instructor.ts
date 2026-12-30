@@ -1,3 +1,4 @@
+import { courseIdFor, readId } from "../identity"
 /**
  * case-course-and-instructor.ts — resolve Canvas course and instructor from SF data.
  *
@@ -32,7 +33,7 @@ export async function resolveCanvasFromCo(
     const name = log.pick(co, "Name")
     if (name) onName(name)
 
-    const canvasId = log.pick(co, "Canvas_Course_ID__c", "CanvasCourseId__c", "Canvas_Course__c")
+    const canvasId = courseIdFor(co)
     deps.onUpdate({ loadingCourseOffering: false })
 
     if (!canvasId) {
@@ -75,7 +76,7 @@ export async function resolveCanvasAndStudent(opts: {
     studentName: null,
   }
 
-  await resolveStudent({
+  const resolved = await resolveStudent({
     preferredName: opts.preferredName,
     accountId: opts.accountId,
     contactId: opts.contactId,
@@ -83,7 +84,7 @@ export async function resolveCanvasAndStudent(opts: {
     canvas,
   }, deps)
 
-  return canvas
+  return resolved ?? canvas
 }
 
 export async function resolveInstructor(
@@ -94,7 +95,7 @@ export async function resolveInstructor(
   deps: LoadCaseDeps,
 ): Promise<void> {
   const instructor: InstructorState = { name, email, canvasId: null }
-  deps.onUpdate({ instructor })
+  deps.onUpdate({ instructor: { ...instructor } })
 
   if (instructorFieldValue && /^[a-zA-Z0-9]{15,18}$/.test(instructorFieldValue)) {
     const log = createDiagLog()
@@ -106,15 +107,13 @@ export async function resolveInstructor(
     for (const objectType of tryOrder) {
       try {
         const record = await deps.getRecord<Record<string, unknown>>(objectType, instructorFieldValue)
-        const canvasUserId = objectType === "Account"
-          ? log.pick(record, "Canvas_User_ID__pc", "Canvas_User_ID__c")
-          : log.pick(record, "Canvas_User_ID__c")
+        const canvasUserId = readId(record, "user", "Canvas_User_ID__c", "Canvas_User_ID__pc")
         const recordName = log.pick(record, "Name")
         deps.onUpdate({ diagnostics: log })
         if (canvasUserId) {
           instructor.canvasId = canvasUserId
           if (recordName) instructor.name = recordName
-          log.add("instructor-lookup", `${objectType.toLowerCase()} Canvas_User_ID=${canvasUserId} name=${recordName ?? "null"}`)
+          log.add("instructor-lookup", "verified Canvas ID")
           deps.onUpdate({ instructor: { ...instructor } })
           return
         }
@@ -122,6 +121,7 @@ export async function resolveInstructor(
         log.add("instructor-lookup", `${objectType.toLowerCase()} found but no Canvas user ID`)
         break // found the record, just no Canvas ID — don't try next type
       } catch (e) {
+        if (isAccount || isContact) return
         // Emit directly rather than adding to `log` — `log` is only flushed inside the
         // try-branch above, so throws in the catch would otherwise be silently discarded.
         deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: `${objectType.toLowerCase()} fetch failed: ${e}` }] })
@@ -140,17 +140,16 @@ export async function resolveInstructor(
       if (match) {
         instructor.canvasId = String(match.id)
         if (!instructor.name || instructor.name === name) instructor.name = match.name
-        deps.onUpdate({ instructor: { ...instructor }, diagnostics: [{ type: "instructor-lookup", detail: `course-scoped exact match email=${email} canvasId=${instructor.canvasId} (of ${users.length} results)` }] })
+        deps.onUpdate({ instructor: { ...instructor }, diagnostics: [{ type: "instructor-lookup", detail: "unique course email match" }] })
         return
       }
       if (users.length === 1) {
         // Prior implementation accepted users[0] here without verifying email. Same silent
         // foot-gun as the student search_users path — Canvas matches name tokens, so a lone
         // hit with a different email could be wrongly attributed. Reject and log.
-        const u = users[0]
-        deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: `course-scoped: single teacher/TA result id=${u.id} email=${u.email ?? "?"} login=${u.login_id ?? "?"} did NOT match ${email} — rejecting loose match` }] })
+        deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: "rejecting loose match" }] })
       } else {
-        deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: `course-scoped: ${users.length} result(s), no exact match for ${email}` }] })
+        deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: "no unique match" }] })
       }
     } catch (e) {
       deps.onUpdate({ diagnostics: [{ type: "instructor-lookup", detail: `course-scoped failed: ${e}` }] })

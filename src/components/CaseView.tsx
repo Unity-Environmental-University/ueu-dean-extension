@@ -1,3 +1,4 @@
+import { diagnostic } from "./diagnostic"
 /**
  * CaseView — the full case page view.
  *
@@ -38,21 +39,11 @@ export function CaseView(props: { historyState: HistoryDrawerState; onDrawerTogg
     setReportStatus("sending")
     try {
       const settings = await getSettings()
-      const caseNum = state.caseData?.caseNumber ?? state.page?.recordId ?? "unknown"
-      const lines = [
-        `[ueu-dean-tools diagnostic] case ${caseNum}`,
-        `[url] ${window.location.pathname}`,
-        `[page] ${JSON.stringify(state.page)}`,
-        `[errors] sf=${state.error ?? "null"} co=${state.courseOfferingError ?? "null"} student=${state.studentError ?? "null"}`,
-        `[canvas] courseId=${state.canvas?.courseId ?? "null"} studentId=${state.canvas?.studentId ?? "null"}`,
-        `[diagnostics]`,
-        ...state.diagnostics.map(d => `  ${d.type}: ${d.detail}`),
-      ]
       await browser.runtime.sendMessage({
         type: "canvas-message",
         recipientId: settings.supportCanvasId,
-        subject: `Dean Tools issue — case ${caseNum}`,
-        body: lines.join("\n"),
+        subject: "Dean Tools issue",
+        body: diagnostic(state.diagnostics, 0, true),
       })
       setReportStatus("sent")
       setTimeout(() => setReportStatus("idle"), 3000)
@@ -91,7 +82,7 @@ export function CaseView(props: { historyState: HistoryDrawerState; onDrawerTogg
             </Show>
             <Show when={info().contactName}>
               <div class="ueu-case-contact">
-                <Show when={info().accountId} fallback={<span>{info().contactName}</span>}>
+                <Show when={!loading() && !anyError() && info().accountId} fallback={<span>{info().contactName}</span>}>
                   <a href={`/lightning/r/Account/${info().accountId}/view`} target="_blank" rel="noopener noreferrer" class="ueu-contact-link">{info().contactName}</a>
                 </Show>
                 <Show when={info().contactEmail}>

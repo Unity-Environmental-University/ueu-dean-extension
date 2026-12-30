@@ -2,7 +2,7 @@ import { createSignal, For, onMount, onCleanup, Show } from "solid-js"
 import browser from "webextension-polyfill"
 import { tabHint, type Review } from "../grading"
 
-export function GradingAccess(props: { course: number }) {
+export function GradingAccess(props: { course: number; offeringId?: string }) {
   const [open, setOpen] = createSignal(false)
   const [busy, setBusy] = createSignal(false)
   const [review, setReview] = createSignal<Review>()
@@ -13,6 +13,7 @@ export function GradingAccess(props: { course: number }) {
   const teacher = () => review()?.teachers.find((t) => String(t.enrollment) === choice())
   const course = props.course
   const page = location.pathname
+  const offeringId = props.offeringId
   let dialog!: HTMLDialogElement
   async function tabs() {
     try {
@@ -38,12 +39,13 @@ export function GradingAccess(props: { course: number }) {
     }
     setBusy(true)
     try {
-      if (location.pathname !== page || course !== props.course)
+      if (location.pathname !== page || course !== props.course || offeringId !== props.offeringId)
         throw new Error("Page changed. Reopen this course.")
       const response = (await browser.runtime.sendMessage({
         type: "grading-access",
         input: {
           course,
+          ...(offeringId ? { offeringId, origin: location.origin } : {}),
           ...(save ? { review: review(), enrollment: Number(choice()), deadline: deadline() } : {}),
         },
       })) as { error?: string; receipt?: string; teachers?: unknown }

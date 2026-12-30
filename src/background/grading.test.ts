@@ -113,3 +113,27 @@ it("blocks an account switch or a stale instructor", async () => {
   await expect(save(undefined, review)).rejects.toThrow(/changed/)
   expect(writes).toEqual([])
 })
+
+it("aborts before creating a section if the offering changed during review", async () => {
+  const review = await read()
+  const guard = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Page changed"))
+  await expect(grading({ course: 1, enrollment: 2, deadline: "2099-01-01", review }, guard)).rejects.toThrow(/changed/)
+  expect(writes).toEqual([])
+})
+
+it("refuses manual conclusion and leaves a reset parent course untouched", async () => {
+  const original = globalThis.fetch
+  let status = "available", end = "2025-01-01"
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/courses/1") && init.method === "GET") {
+      return Response.json({ id: 1, name: "Demo", workflow_state: status, time_zone: "America/New_York", end_at: end })
+    }
+    return original(url, init)
+  })
+  await save()
+  end = "2024-01-01"
+  await save()
+  status = "completed"
+  await expect(read()).rejects.toThrow(/concluded/)
+  expect(writes).toEqual(["POST /courses/1/sections", "POST /sections/11/enrollments"])
+})

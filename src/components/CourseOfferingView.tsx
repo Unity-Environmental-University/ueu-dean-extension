@@ -9,7 +9,7 @@ import { GradingAccess } from "./GradingAccess"
 import { createSignal, Show, For } from "solid-js"
 import type { EnrolledStudent } from "../content/loaders/course-offering"
 import { scoreColor, formatScore, formatLda } from "./format"
-import { useStore } from "./useStore"
+import { useSessionPoll, useStore } from "./useStore"
 import { CANVAS_URL } from "../constants"
 
 type SortKey = "name" | "score" | "lda"
@@ -23,6 +23,7 @@ export function CourseOfferingView() {
   const data = get("offeringData")
   const loading = get("loading")
   const error = get("error")
+  useSessionPoll(() => data()?.error === "canvas-session-required")
 
   function toggleSort(key: SortKey) {
     if (sortKey() === key) setSortAsc(a => !a)
@@ -41,7 +42,7 @@ export function CourseOfferingView() {
     const now = Date.now()
     const fourteenDays = 14 * 24 * 60 * 60 * 1000
     const inactive = students.filter(s => {
-      if (!s.lastActivityAt) return true
+      if (!s.lastActivityAt) return false
       return now - new Date(s.lastActivityAt).getTime() > fourteenDays
     }).length
     return { total: students.length, withScores: withScores.length, avg, below70, inactive }
@@ -119,7 +120,7 @@ export function CourseOfferingView() {
               </Show>
             </div>
 
-            <Show keyed when={Number(d().canvasCourseId)}>{course => <GradingAccess course={course} />}</Show>
+            <Show keyed when={Number(d().canvasCourseId)}>{course => <GradingAccess course={course} offeringId={d().offeringId} />}</Show>
 
             <Show when={d().error === "canvas-session-required"}>
               <div class="ueu-canvas-session-prompt">
