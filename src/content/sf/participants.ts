@@ -3,7 +3,7 @@ import { canvasId, sameRecord } from "../identity"
 
 export interface Participant {
   ParticipantContactId: string
-  Canvas_Enrollment_ID__c?: string | null
+  Canvas_Enrollment_ID__c?: string | number | null
   Contact: { Name?: string; Canvas_User_ID__c?: string | null; AccountId?: string | null }
 }
 
@@ -33,7 +33,7 @@ export async function participants(offering: string, reader: SchemaReader): Prom
     ["CourseOffering", "hed__Course_Offering__c"])
   const contact = reference(fields, ["ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c"], ["Contact"])
   const enrollment = fields.get("canvas_enrollment_id__c")?.name === "Canvas_Enrollment_ID__c" ? ", Canvas_Enrollment_ID__c" : ""
-  const result = await reader.sfQuery<Record<string,string>>(
+  const result = await reader.sfQuery<Record<string, string> & { Canvas_Enrollment_ID__c?: string | number | null }>(
     `SELECT ${contact}${enrollment} FROM CourseOfferingParticipant WHERE ${course} = ${quoted(offering)}`)
   const ids = [...new Set(result.records.map(row => row[contact]).filter(Boolean))]
   if (ids.length === 0 && result.records.length) throw new Error("Participant contacts unavailable")

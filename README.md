@@ -66,6 +66,8 @@ Both commands check generated artifacts. To repeat the checks without rebuilding
 
 Run `npm run typecheck` and `npm test` with installed dependencies. The tagged release workflow checks out pinned sibling revisions and runs both checks before packaging. The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
 
+Grading extensions require an existing unrestricted teacher and evidence that the original access expired. The dean needs Canvas permission to read the root account term and its teacher overrides. Missing dates, future offerings, active windows and manual conclusions require review in Canvas. A Case with a linked Account or Contact missing its Canvas ID withholds student actions and combined history.
+
 Before release, use an authorized sandbox with a dean role to confirm the offering and Contact references, Person Account field access and an unread test thread. Verify native grade editing on intended synthetic student rows separately from LTI passback. A section receipt verifies enrollment and dates only. Recheck after a parent-course date reset. Never use a real grade as a test.
 
 ### Publishing a release

@@ -1,3 +1,4 @@
+import { accessExpired, type CourseDates, type Term } from "./expiry"
 import { nextCanvasPath } from "../pagination"
 import browser from "webextension-polyfill"
 import { CANVAS_URL } from "../constants"
@@ -25,7 +26,7 @@ type Enrollment = {
   start_at?: string
   end_at?: string
 }
-type Course = { id: number; name: string; time_zone: string; workflow_state: string }
+type Course = CourseDates & { id: number; name: string; time_zone: string; workflow_state: string }
 
 export async function hasCanvasTab() {
   const pattern = CANVAS_URL.split("://")[0] + "://" + new URL(CANVAS_URL).hostname + "/*"
@@ -109,6 +110,13 @@ async function review(id: number) {
       rights.add_teacher_to_course,
     "Canvas section and teacher enrollment permissions are required.",
   )
+  const manual = "Cannot verify teacher term dates. Review access manually in Canvas."
+  check(Number.isSafeInteger(c.root_account_id) && c.root_account_id > 0 &&
+    Number.isSafeInteger(c.enrollment_term_id) && c.enrollment_term_id > 0, manual)
+  const term: Term = await request(`/accounts/${c.root_account_id}/terms/${c.enrollment_term_id}?include[]=overrides`)
+    .then(result => result.data)
+    .catch(() => { throw new Error(manual) })
+  check(term?.id === c.enrollment_term_id && term.overrides, manual)
   const sections = await list<Section>(path + "/sections?include[]=total_students")
   const roster = await list<Enrollment>(path + "/enrollments?type[]=TeacherEnrollment&" + states)
   const teachers: Teacher[] = []
@@ -119,12 +127,16 @@ async function review(id: number) {
     const matches = sections.filter((s) => s.name === target)
     if (
       (matches[0] && matches[0].total_students !== 0) ||
-      !source ||
+      !source || source.course_id !== id ||
+      !accessExpired(c, source, term) ||
       /^Instructor access · /.test(source.name) ||
       matches.length > 1
     )
       continue
     const section = matches[0]
+    if (section && (section.course_id !== id || !section.restrict_enrollments_to_section_dates ||
+        !section.start_at || !(Date.parse(section.start_at) <= Date.now()) || !section.end_at ||
+        !(Date.parse(section.start_at) < Date.parse(section.end_at)))) continue
     // A second, unrecognized teaching assignment may already be an extension.
     if (
       roster.some(

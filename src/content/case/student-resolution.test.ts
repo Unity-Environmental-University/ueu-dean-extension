@@ -137,13 +137,13 @@ describe("resolveStudent", () => {
     expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "42")).toBeDefined()
   })
 
-  it("account miss → enrollment resolves", async () => {
+  it("an unverified account blocks enrollment actions", async () => {
     const { deps, patches } = makeTestCaseDeps({
       records: { Account: { Name: "No Canvas" } },
       canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 55, user: { name: "Enrollment Student" } }]],
     })
     await resolveStudent({ accountId: "001TEST", enrollmentId: "1", canvas: baseCanvas() }, deps)
-    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "55")).toBeDefined()
+    expect(patches.find(p => "canvas" in p && p.canvas?.studentId === "55")).toBeUndefined()
   })
 
   it("missing declared enrollment blocks Contact fallback", async () => {
@@ -209,34 +209,14 @@ describe("resolveStudent", () => {
     expect(patches.find(p => "canvas" in p && p.canvas?.studentId)).toBeUndefined()
   })
 
-  it("account resolves pronouns but not ID, enrollment later resolves ID: final label must come from the SAME source as the ID, never carried over from Account", async () => {
-    // Synthetic scenario from the 2026-07-08 clearness-committee sitting
-    // (docs/committees/2026-07-08-wrong-student-bridge-core-resolution-load.md,
-    // finding #1): Account resolution can set studentPronouns/studentName
-    // while leaving studentId null, then a LATER source (enrollment) resolves
-    // the actual studentId. If the SF data is internally inconsistent, the
-    // dean would see a correct Canvas ID/link paired with a stale label from
-    // a different, unresolved source — right ID, wrong label. No FERPA data;
-    // "Account Pronouns" and "Enrollment Name" below are synthetic markers,
-    // not real values, chosen to make a cross-source leak obvious if present.
+  it("an account without a Canvas ID cannot contribute a label or be combined with an enrollment", async () => {
     const { deps, patches } = makeTestCaseDeps({
-      records: {
-        Account: { PersonPronouns: "Account Pronouns (unresolved source)" },
-      },
-      canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 999, user: { name: "Enrollment Name (resolved source)" } }]],
+      records: { Account: { PersonPronouns: "Unverified account" } },
+      canvasResults: [[{ id: 1, course_id: 100, type: "StudentEnrollment", user_id: 999, user: { name: "Other student" } }]],
     })
-    await resolveStudent({
-      accountId: "001TEST", enrollmentId: "1", canvas: baseCanvas(),
-    }, deps)
-
-    const finalCanvasPatch = patches.filter(p => "canvas" in p).pop()
-    expect(finalCanvasPatch?.canvas?.studentId).toBe("999")
-    // The name must come from the source that resolved the ID (enrollment),
-    // not be silently absent-of-conflict because Account's studentPronouns
-    // happened not to collide with a name field. Pronouns from the
-    // unresolved Account source must not survive into the final patch either.
-    expect(finalCanvasPatch?.canvas?.studentName).toBe("Enrollment Name (resolved source)")
-    expect(finalCanvasPatch?.canvas?.studentPronouns).toBeFalsy()
+    await resolveStudent({ accountId: "001TEST", enrollmentId: "1", canvas: baseCanvas() }, deps)
+    expect(patches.some(p => p.canvas?.studentId || p.canvas?.studentPronouns || p.canvas?.studentName)).toBe(false)
+    expect(patches.at(-1)?.studentError).toContain("missing Salesforce")
   })
 
   it("unexpected throw from orchestration itself (not a resolver) fails loud rather than hanging loadingStudent forever", async () => {

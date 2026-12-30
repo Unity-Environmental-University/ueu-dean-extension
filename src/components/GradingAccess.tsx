@@ -104,8 +104,8 @@ export function GradingAccess(props: { course: number; offeringId?: string }) {
                 when={v().teachers.length}
                 fallback={
                   <p>
-                    No eligible existing teacher. Check the Canvas role, section restrictions and
-                    existing extensions.
+                    No eligible existing teacher with verified expired access. Review term dates,
+                    role, section restrictions and existing extensions in Canvas.
                   </p>
                 }
               >

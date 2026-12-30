@@ -18,8 +18,17 @@ const user = {
   enrollment_state: "active",
   limit_privileges_to_course_section: false,
 }
+const past = "2024-01-01T00:00:00Z"
+const future = "2098-01-01T00:00:00Z"
+let course: Record<string, unknown>, term: Record<string, unknown>, source: Record<string, unknown>
 let teacher: typeof user, section: any, members: any[], writes: string[], rights: boolean, actor: number
 beforeEach(() => {
+  course = { id: 1, name: "Demo", workflow_state: "available", time_zone: "America/New_York",
+    root_account_id: 5, enrollment_term_id: 6, restrict_enrollments_to_course_dates: true,
+    start_at: null, end_at: past }
+  term = { id: 6, workflow_state: "active", overrides: {}, start_at: null, end_at: past }
+  source = { id: 10, course_id: 1, name: "Original", restrict_enrollments_to_section_dates: false,
+    start_at: null, end_at: null }
   teacher = { ...user }
   section = null
   members = []
@@ -36,7 +45,9 @@ beforeEach(() => {
         case "/users/self":
           return { id: actor }
         case "/courses/1":
-          return { id: 1, name: "Demo", workflow_state: "available", time_zone: "America/New_York" }
+          return course
+        case "/accounts/5/terms/6":
+          return term
         case "/courses/1/permissions":
           return {
             read_roster: true,
@@ -49,7 +60,7 @@ beforeEach(() => {
         case "/courses/1/sections":
           if (body)
             return (section = { ...body.course_section, id: 11, total_students: 0, course_id: 1 })
-          return [{ id: 10, name: "Original" }, ...(section ? [section] : [])]
+          return [source, ...(section ? [section] : [])]
         case "/sections/11":
           if (body) Object.assign(section, body.course_section)
           return section
@@ -122,18 +133,37 @@ it("aborts before creating a section if the offering changed during review", asy
 })
 
 it("refuses manual conclusion and leaves a reset parent course untouched", async () => {
-  const original = globalThis.fetch
-  let status = "available", end = "2025-01-01"
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    if (url.endsWith("/courses/1") && init.method === "GET") {
-      return Response.json({ id: 1, name: "Demo", workflow_state: status, time_zone: "America/New_York", end_at: end })
-    }
-    return original(url, init)
-  })
   await save()
-  end = "2024-01-01"
+  course.end_at = "2023-01-01T00:00:00Z"
   await save()
-  status = "completed"
+  course.workflow_state = "completed"
   await expect(read()).rejects.toThrow(/concluded/)
   expect(writes).toEqual(["POST /courses/1/sections", "POST /sections/11/enrollments"])
+})
+
+it.each([
+  ["future course", () => { course.start_at = future }],
+  ["ongoing course", () => { course.end_at = future }],
+  ["open course", () => { course.end_at = null }],
+  ["future section", () => { source.start_at = future }],
+  ["ongoing section", () => { source.restrict_enrollments_to_section_dates = true; source.end_at = future }],
+  ["ongoing term", () => { term.end_at = future }],
+  ["unknown term end", () => { term.end_at = null }],
+  ["invalid date", () => { term.end_at = "yesterday" }],
+  ["term override", () => { term.overrides = { TeacherEnrollment: { start_at: null, end_at: future } } }],
+  ["future teacher", () => { term.overrides = { TeacherEnrollment: { start_at: future, end_at: null } } }],
+] as const)("rejects %s on confirmation with zero writes", async (_, change) => {
+  const review = await read()
+  expect(review.teachers).toHaveLength(1)
+  change()
+  await expect(save(undefined, review)).rejects.toThrow(/changed/)
+  expect((await read()).teachers).toEqual([])
+  expect(writes).toEqual([])
+})
+
+it("requires permission to see teacher overrides", async () => {
+  const review = await read()
+  delete term.overrides
+  await expect(save(undefined, review)).rejects.toThrow(/manually/)
+  expect(writes).toEqual([])
 })

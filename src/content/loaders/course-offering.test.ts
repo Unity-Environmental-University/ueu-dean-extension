@@ -249,3 +249,15 @@ it("does not choose between different Contacts or sections by row order", async 
     expect(result.students[0]).toMatchObject({ accountId: null, contactId: null, currentScore: null })
   }
 })
+
+it.each([22, "22", 0, "22bad", "  ", 22.5, Number.MAX_SAFE_INTEGER + 1])("validates enrollment ID %s before joining", async value => {
+  const result = await loadCourseOffering("CO", makeDeps({
+    co: { Canvas_Course_ID__c: "100" },
+    sfStudents: [{ ParticipantContactId: "003A", Canvas_Enrollment_ID__c: value,
+      Contact: { AccountId: "001A", Canvas_User_ID__c: "8" } }],
+    canvasEnrollments: [{ id: 22, user_id: 8, grades: { current_score: 95 } }],
+  }))
+  const valid = value === 22 || value === "22"
+  expect(result.students[0].accountId).toBe(valid ? "001A" : null)
+  expect(result.students[0].currentScore).toBe(valid ? 95 : null)
+})

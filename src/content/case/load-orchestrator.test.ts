@@ -59,6 +59,7 @@ describe("loadCase: dishonesty path", () => {
           Name: "BIO 101 Fall 2025",
           Canvas_Course_ID__c: "500",
         },
+        Contact: { Canvas_User_ID__c: "42" },
         Account: {
           Canvas_User_ID__pc: "42",
           Name: "Student Name",
@@ -86,6 +87,7 @@ describe("loadCase: dishonesty path", () => {
     // canvas should be resolved
     const canvasPatch = patches.find(p => "canvas" in p && p.canvas?.courseId === "500")
     expect(canvasPatch).toBeDefined()
+    expect(patches.some(p => p.canvas?.studentId === "42")).toBe(true)
 
     // loading should end as false
     const loadingPatch = patches.find(p => p.loading === false)
@@ -324,4 +326,19 @@ it("blocks conflicting participant field aliases even when the first matches the
   await loadCase("CASE", deps)
   expect(patches.at(-1)?.error).toContain("reconciled")
   expect(patches.some(p => p.canvas || p.loadingPriorCases)).toBe(false)
+})
+
+it("does not join Case history to an enrollment when the requester has no verified Canvas ID", async () => {
+  const { deps, patches } = makeTestCaseDeps({ records: {
+    Case: caseRecord({ Course_Offering_Participant__c: "COP", ContactId: "003A" }),
+    CourseOfferingParticipant: { CourseOfferingId: "CO", Canvas_Enrollment_ID__c: 22 },
+    CourseOffering: { Canvas_Course_ID__c: "100" },
+    Contact: { Name: "Requester A" },
+  }, canvasResults: [[{ id: 22, course_id: 100, type: "StudentEnrollment", user_id: 8 }]] })
+  let queries = 0
+  deps.sfQuery = async () => { queries++; return { records: [], done: true, totalSize: 0 } }
+  await loadCase("CASE", deps)
+  expect(queries).toBe(0)
+  expect(patches.some(p => p.canvas?.studentId || p.canvas?.enrollmentUrl)).toBe(false)
+  expect(patches.some(p => p.studentError?.includes("missing Salesforce"))).toBe(true)
 })

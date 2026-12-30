@@ -96,6 +96,8 @@ export async function resolveStudent(opts: StudentLookup, deps: LoadCaseDeps): P
     if (deps.isStale()) return null
     if (evidence.some(e => e.kind === "conflict")) return fail("record conflict")
     if (evidence.some(e => e.kind === "unavailable")) return fail("lookup unavailable")
+    // An enrollment proves its own user, never the identity of a separate Case requester.
+    if (evidence.some(e => e.kind === "empty")) return fail("missing Salesforce Canvas User ID")
     const people = evidence.filter(e => e.kind === "resolved")
     const studentId = distinct(people.map(e => e.studentId))
     if (!studentId) return fail(people.length ? "conflicting Canvas IDs" : "missing Canvas ID")

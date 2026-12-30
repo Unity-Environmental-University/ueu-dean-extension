@@ -163,10 +163,15 @@ export async function loadCourseOffering(
   for (const [user, rows] of roster) {
     const candidates = byUser.get(user) ?? []
     const contact = distinct(candidates.map(row => row.ParticipantContactId))
-    const expected = candidates.map(row => row.Canvas_Enrollment_ID__c).filter(Boolean)
-    const matches = expected.length ? rows.filter(row => expected.includes(String(row.id))) : rows
+    const expected = candidates.map(row => row.Canvas_Enrollment_ID__c)
+      .filter(id => id != null && id !== "")
+      .map(id => canvasId(id, "enrollment"))
+    const matches = expected.length ? rows.filter(row => {
+      const id = canvasId(row.id, "enrollment")
+      return id && expected.includes(id)
+    }) : rows
     const selected = matches.length === 1 ? matches[0] : null
-    const conflict = !selected || (candidates.length > 0 && !contact) || new Set(expected).size > 1
+    const conflict = expected.includes(null) || !selected || (candidates.length > 0 && !contact) || new Set(expected).size > 1
     const account = distinct(candidates.map(row => row.Contact.AccountId ?? null))
     if (conflict) {
       ambiguous++
