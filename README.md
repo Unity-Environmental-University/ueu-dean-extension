@@ -23,7 +23,7 @@ On a Case, check the participant and course if student links are withheld. Dean 
 ## For developers
 
 ```bash
-npm install
+npm ci
 npm run dev       # watch mode, real Canvas and Salesforce hosts
 npm run build:local  # Chrome preview → dist-local/chrome/
 npm run build     # production builds → dist/chrome/ and dist/firefox/
@@ -31,7 +31,7 @@ npm run build     # production builds → dist/chrome/ and dist/firefox/
 
 ### Building from a fresh clone
 
-This repo depends on `@ueu/canvas-alkahest` and `alkahest-ts` via `file:../` paths in package.json. Before `npm install`, clone both as siblings of this repo:
+This repo depends on `@ueu/canvas-alkahest` and `alkahest-ts` via `file:../` paths in package.json. Before `npm ci`, clone both as siblings of this repo:
 
 ```
 some-dir/
@@ -64,9 +64,17 @@ Both commands check generated artifacts. To repeat the checks without rebuilding
 
 ### Verifying lookup changes
 
-Run `npm run typecheck` and `npm test` with installed dependencies. The tagged release workflow checks out pinned sibling revisions and runs both checks before packaging. The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
+Run `npm run typecheck` and `npm test` with installed dependencies. The release workflow pins actions and sibling revisions, uses lockfiles and runs both checks before packaging. It runs on version tags or manual dispatch. Only a tag push publishes. Pull requests need a local check and human review. The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
 
 Grading extensions require an existing unrestricted teacher and evidence that the original access expired. The dean needs Canvas permission to read the root account term and its teacher overrides. Missing dates, future offerings, active windows and manual conclusions require review in Canvas. A Case with a linked Account or Contact missing its Canvas ID withholds student actions and combined history.
+
+For a local style review with the team’s existing code-standards checkout, run these advisory checks from the repository root.
+
+```bash
+standards="$HOME/repos/code-standards/lint"
+node "$standards/style-lint.mjs" --root "$PWD" $(find src build -name '*.ts' -o -name '*.tsx' | grep -v '\.test\.') vite*.ts
+node "$standards/comment-lint.mjs" --root "$PWD" --verbose
+```
 
 Before release, use an authorized sandbox with a dean role to confirm the offering and Contact references, Person Account field access and an unread test thread. Verify native grade editing on intended synthetic student rows separately from LTI passback. A section receipt verifies enrollment and dates only. Recheck after a parent-course date reset. Never use a real grade as a test.
 
