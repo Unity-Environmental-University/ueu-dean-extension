@@ -11,6 +11,7 @@
     "build:chrome": "TARGET_BROWSER=chrome vite build",
     "build:firefox": "TARGET_BROWSER=firefox vite build",
     "build": "npm run build:chrome && npm run build:firefox && node build/verify.mjs production",
+    "check:standards": "tsx build/check-standards.ts && vitest run build/standards.test.ts src/content/state.test.ts src/popup/Popup.test.tsx",
     "lint:firefox": "web-ext lint --source-dir dist/firefox",
     "decohere": "npx tsx scripts/decohere.ts",
     "sandbox": "vite --config sandbox/vite.config.ts",

@@ -43,7 +43,7 @@ some-dir/
 └── alkahest-ts/
 ```
 
-Both packages export files from their generated `dist/` directories. From the extension root, build them in dependency order before running the extension checks. For release parity, use the sibling revisions in [the shared verification action](.github/actions/verify/action.yml).
+Both packages export files from their generated `dist/` directories. From the extension root, build them in dependency order before running the extension checks. For release parity, use the sibling revisions in [the shared setup action](.github/actions/prepare/action.yml).
 
 ```bash
 (cd ../alkahest-ts && npm ci && npm run build) &&
@@ -73,11 +73,12 @@ Both commands check generated artifacts. To repeat the checks without rebuilding
 
 ### Verifying lookup changes
 
-Every pull request runs two read-only [checks](.github/workflows/checks.yml). Gitleaks scans the commits introduced by the PR. The build job runs the same checks as release packaging, with pinned sibling revisions and lockfiles. Reviewers should confirm both jobs passed on the latest commit and obtain human review before merging. These jobs do not publish a release.
+Every pull request runs three read-only [checks](.github/workflows/checks.yml). Gitleaks scans the commits introduced by the PR. The build job runs the same checks as release packaging, with pinned sibling revisions and lockfiles. The Dean Tools TypeScript standards job checks the conventions below. Reviewers should confirm all three jobs passed on the latest commit and obtain human review before merging. These jobs do not publish a release.
 
 With dependencies in place, run the checks locally from the repository root.
 
 ```bash
+npm run check:standards
 npm run typecheck && npm test && npm run build && npm run lint:firefox && npm run build:local
 gitleaks git --redact --log-opts="origin/main..HEAD" .
 ```
@@ -87,6 +88,14 @@ The tracked [pre-commit hook](.githooks/pre-commit) checks staged changes with G
 The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
 
 Grading extensions require an existing unrestricted teacher and evidence that the original access expired. The dean needs Canvas permission to read the root account term and its teacher overrides. Missing dates, future offerings, active windows and manual conclusions require review in Canvas. A Case with a linked Account or Contact missing its Canvas ID withholds student actions and combined history.
+
+#### Dean Tools TypeScript standards
+
+Run `npm run check:standards` from the repository root. The [checker](build/standards.ts) uses the TypeScript parser. The focused tests also exercise the popup and case state.
+
+- **Fails the job** if typing overrides the chosen search mode in the tested flows, if the case state module uses explicit `any`, non-null assertions or direct field-by-field patch copies, or if the bridge adds a wrapper that only calls `inject()`.
+- **Leaves a review note** for nested conditional branches, one-line arrows over 100 characters, unclear single-letter names in longer functions, class declarations and leading block comments over three content lines. These annotations cover implementation TypeScript and TSX in `src/`, `build/` and the root Vite configs.
+- **Human review** still covers whether interfaces express the caller’s needs, related types share a source, and comments explain decisions that code cannot. When moving the state or bridge module, update its path in the checker and tests.
 
 For a local style review with the team’s existing code-standards checkout, run these advisory checks from the repository root.
 
