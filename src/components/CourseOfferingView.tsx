@@ -10,7 +10,7 @@ import { createSignal, Show, For } from "solid-js"
 import type { EnrolledStudent } from "../content/loaders/course-offering"
 import { scoreColor, formatScore, formatLda } from "./format"
 import { useSessionPoll, useStore } from "./useStore"
-import { CANVAS_URL } from "../constants"
+import { CANVAS_URL, isGradingOrigin } from "../constants"
 
 type SortKey = "name" | "score" | "lda"
 
@@ -123,7 +123,9 @@ export function CourseOfferingView() {
               </Show>
             </div>
 
-            <Show keyed when={Number(offering().canvasCourseId)}>{course => <GradingAccess course={course} offeringId={offering().offeringId} />}</Show>
+            <Show keyed when={isGradingOrigin(location.origin) && Number(offering().canvasCourseId)}>
+              {course => <GradingAccess course={course} offeringId={offering().offeringId} />}
+            </Show>
 
             <Show when={offering().error === "canvas-session-required"}>
               <div class="ueu-canvas-session-prompt">

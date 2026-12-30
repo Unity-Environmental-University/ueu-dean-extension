@@ -62,7 +62,7 @@ async function sfApiFetch(sfHost: string, path: string): Promise<unknown> {
   return res.json()
 }
 
-import { CANVAS_HOST, CANVAS_URL } from "../constants"
+import { CANVAS_HOST, CANVAS_URL, isGradingOrigin } from "../constants"
 
 async function canvasApiFetch(path: string, options: { method?: string; body?: unknown } = {}): Promise<unknown> {
   const cookie = await browser.cookies.get({
@@ -127,7 +127,7 @@ browser.runtime.onMessage.addListener((message: unknown, sender: browser.Runtime
     const url = new URL(sender.tab?.url || "about:blank")
     const settings = url.origin === CANVAS_URL &&
       Number(url.pathname.match(/^\/courses\/(\d+)\/(?:settings|details)\/?$/)?.[1]) === message.input?.course
-    const offering = url.protocol === "https:" && /\.(salesforce|force)\.com$/.test(url.hostname) &&
+    const offering = isGradingOrigin(url.origin) && message.input.origin === url.origin &&
       /^\/lightning\/r\/(CourseOffering|hed__Course_Offering__c)\/[a-zA-Z0-9]+\/view\/?$/.test(url.pathname)
     if (!settings && !offering) return Promise.resolve({ error: "Reopen the course and try again." })
     const tabId = sender.tab?.id

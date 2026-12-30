@@ -87,6 +87,8 @@ The tracked [pre-commit hook](.githooks/pre-commit) checks staged changes with G
 
 The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
 
+The Course Offering grading button is available only on `unityenvironmentaluniversity.lightning.force.com` and `unityenvironmentaluniversity.my.salesforce.com` over HTTPS. Other Salesforce orgs and sandboxes cannot initiate an extension in Unity Canvas. The local preview rechecks its original Settings tab before each write.
+
 Grading extensions require an existing unrestricted teacher and evidence that the original access expired. The dean needs Canvas permission to read the root account term and its teacher overrides. Missing dates, future offerings, active windows and manual conclusions require review in Canvas. A Case with a linked Account or Contact missing its Canvas ID withholds student actions and combined history.
 
 #### Dean Tools TypeScript standards

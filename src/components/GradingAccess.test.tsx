@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://unityenvironmentaluniversity.lightning.force.com/"}
 import { expect, it, vi } from "vitest"
 import { fireEvent, render, waitFor } from "@solidjs/testing-library"
 import { watchCourseSettings } from "../content/course-settings"
@@ -57,6 +58,8 @@ it("opens a review from the Settings sidebar without submitting an enrollment", 
               source: "Original (#68)",
               target: "Instructor access · 180 · 32",
               section: 69,
+              since: "2026-12-25T05:00:00Z",
+              until: "2026-12-30T04:59:00Z",
             },
           ],
         },

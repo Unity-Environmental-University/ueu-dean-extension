@@ -17,16 +17,20 @@ it("keeps local permissions and assets separate from the production manifest", (
   ])
 })
 
+const getTab = vi.hoisted(() => vi.fn())
 const listener = vi.hoisted(() => vi.fn())
-vi.mock("webextension-polyfill", () => ({ default: { runtime: { onMessage: { addListener: listener } } } }))
+vi.mock("webextension-polyfill", () => ({ default: { tabs: { get: getTab }, runtime: { onMessage: { addListener: listener } } } }))
 vi.mock("../constants", () => ({ LOCAL_PREVIEW: true, CANVAS_URL: "http://127.0.0.1:8900" }))
-vi.mock("../background/grading", () => ({ grading: vi.fn(async () => "review"), hasCanvasTab: vi.fn() }))
+vi.mock("../background/grading", () => ({ grading: vi.fn(async (_input, verifyPage) => {
+  await verifyPage()
+  return "review"
+}), hasCanvasTab: vi.fn() }))
 
 it("accepts only matching local course settings requests from the top frame", async () => {
   await import("./background")
   const receive = listener.mock.calls[0][0]
   const message = { type: "grading-access", input: { course: 180 } }
-  const sender = (url: string) => ({ tab: { url }, frameId: 0 })
+  const sender = (url: string) => ({ tab: { id: 7, url }, frameId: 0 })
   const path = "/courses/180/settings"
   for (const host of ["https://unity.instructure.com", "http://127.0.0.1:8901", "https://example.force.com"]) {
     expect(receive(message, sender(host + path))).toBeUndefined()
@@ -34,5 +38,8 @@ it("accepts only matching local course settings requests from the top frame", as
   expect(receive(message, sender(origin + "/courses/181/settings"))).toBeUndefined()
   expect(receive(message, { ...sender(origin + path), frameId: 1 })).toBeUndefined()
   expect(receive({ type: "sf-api" }, sender(origin + path))).toBeUndefined()
+  getTab.mockResolvedValue({ url: origin + path })
   expect(await receive(message, sender(origin + path))).toBe("review")
+  getTab.mockResolvedValue({ url: origin + "/courses/181/settings" })
+  expect(await receive(message, sender(origin + path))).toEqual({ error: "Course page changed." })
 })

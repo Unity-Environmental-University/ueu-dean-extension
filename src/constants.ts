@@ -13,3 +13,9 @@ export function isCanvasAuthError(e: unknown): boolean {
   const msg = e instanceof Error ? e.message : String(e)
   return msg.includes("401")
 }
+
+/** Only these Salesforce origins may initiate a change in Unity Canvas. */
+export function isGradingOrigin(origin: string) {
+  return origin === "https://unityenvironmentaluniversity.lightning.force.com" ||
+    origin === "https://unityenvironmentaluniversity.my.salesforce.com"
+}

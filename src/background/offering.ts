@@ -1,3 +1,4 @@
+import { isGradingOrigin } from "../constants"
 import { isRecord } from "../values"
 import { courseIdFor, sameRecord } from "../content/identity"
 import type { Request } from "../grading"
@@ -9,11 +10,11 @@ export async function verifyOffering(
 ) {
   const { origin, offeringId } = input
   const changed = new Error("Course offering changed or could not be verified. Reopen the offering.")
-  if (!origin || !offeringId) throw changed
+  if (!origin || !isGradingOrigin(origin) || !offeringId) throw changed
   const checkUrl = async () => {
     const url = new URL(await currentUrl() || "about:blank")
     const match = url.pathname.match(/^\/lightning\/r\/(CourseOffering|hed__Course_Offering__c)\/([a-zA-Z0-9]+)\/view\/?$/)
-    if (url.origin !== origin || url.protocol !== "https:" || !/\.(salesforce|force)\.com$/.test(url.hostname) ||
+    if (url.origin !== origin ||
         !match || match[2] !== offeringId) throw changed
     return url.host
   }
