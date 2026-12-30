@@ -278,3 +278,18 @@ it("keeps the verified enrollment when both rosters arrive in arbitrary order", 
     },
   ), { seed: 103, numRuns: 30 })
 })
+
+it.each(["1", null])("withholds links and scores when another participant (%s) claims this enrollment", async claimant => {
+  const sfStudents = [
+    { ParticipantContactId: "003A", Canvas_Enrollment_ID__c: "12", Contact: { Canvas_User_ID__c: claimant } },
+    { ParticipantContactId: "003B", Contact: { Canvas_User_ID__c: "2", AccountId: "001B" } },
+  ]
+  for (const order of [sfStudents, [...sfStudents].reverse()]) {
+    const result = await loadCourseOffering("CO", makeDeps({
+      co: { Canvas_Course_ID__c: "100" }, sfStudents: order,
+      canvasEnrollments: [{ id: 12, user_id: 2, grades: { current_score: 97 } }],
+    }))
+    expect(result.error).toContain("conflicting")
+    expect(result.students[0]).toMatchObject({ accountId: null, contactId: null, currentScore: null })
+  }
+})

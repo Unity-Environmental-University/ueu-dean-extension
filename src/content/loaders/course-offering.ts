@@ -58,6 +58,23 @@ interface CanvasEnrollmentEntry {
   enrollment_state: string
 }
 
+/** A missing or contradictory owner makes this enrollment unsafe to join for any student. */
+function enrollmentOwners() {
+  const owners = new Map<CanvasEnrollmentId, CanvasUserId | null>()
+  return {
+    claim(raw: unknown, user: CanvasUserId | null) {
+      const id = canvasId(raw, "enrollment")
+      if (!id) return
+      const previous = owners.get(id)
+      owners.set(id, previous === undefined || previous === user ? user : null)
+    },
+    disputed(row: CanvasEnrollmentEntry) {
+      const id = canvasId(row.id, "enrollment")
+      return !id || owners.get(id) === null
+    },
+  }
+}
+
 function matchRoster(candidates: Participant[], rows: CanvasEnrollmentEntry[]) {
   const contact = distinct(candidates.map(row => row.ParticipantContactId))
   const account = distinct(candidates.map(row => row.Contact.AccountId ?? null))
@@ -129,10 +146,12 @@ export async function loadCourseOffering(
   }
   if (deps.isStale()) return empty
 
+  const owners = enrollmentOwners()
   const byUser = new Map<CanvasUserId, Participant[]>()
   let missing = 0
   for (const row of participants ?? []) {
     const id = canvasId(row.Contact.Canvas_User_ID__c, "user")
+    owners.claim(row.Canvas_Enrollment_ID__c, id)
     if (!id) {
       missing++
       diagnostics.add("missing-canvas-id", "no Canvas_User_ID__c")
@@ -149,6 +168,7 @@ export async function loadCourseOffering(
         const user = canvasId(row.user_id, "user")
         if (!user || row.type !== "StudentEnrollment" || canvasId(row.course_id, "course") !== canvasCourseId ||
           (row.user?.id != null && canvasId(row.user.id, "user") !== user)) throw new Error("Invalid enrollment")
+        owners.claim(row.id, user)
         roster.set(user, [...(roster.get(user) ?? []), row])
       }
       diagnostics.add("canvas-roster", String(roster.size))
@@ -166,7 +186,9 @@ export async function loadCourseOffering(
   let unmatched = 0, ambiguous = 0, unlinked = 0
   for (const [user, rows] of roster) {
     const candidates = byUser.get(user) ?? []
-    const { contact, account, selected, conflict } = matchRoster(candidates, rows)
+    const match = matchRoster(candidates, rows)
+    const { contact, account, selected } = match
+    const conflict = match.conflict || rows.some(owners.disputed)
     if (conflict) {
       ambiguous++
       diagnostics.add("student-ambiguous", "conflicting contacts or enrollments")
