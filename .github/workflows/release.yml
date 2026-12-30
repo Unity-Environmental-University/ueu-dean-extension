@@ -19,28 +19,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-
-      # Clone sibling repos into parent dir (matching local file:../ deps)
-      - name: Clone sibling dependencies
-        run: |
-          cd ..
-          git clone --no-checkout https://github.com/${{ github.repository_owner }}/alkahest-ts.git
-          git -C alkahest-ts checkout --detach 33c9d970cc20215204568c796b409e31793ad476
-          git clone --no-checkout https://github.com/${{ github.repository_owner }}/ueu-canvas-alkahest.git
-          git -C ueu-canvas-alkahest checkout --detach 8e889d5971fee883fedea71cc412bd0c6350cb70
-
-      - name: Build sibling dependencies
-        run: |
-          cd ../alkahest-ts && npm ci && npm run build --if-present
-          cd ../ueu-canvas-alkahest && npm ci && npm run build --if-present
-
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - uses: ./.github/actions/verify
 
       # Package as zip for Chrome Web Store and Firefox Add-ons
       - name: Package extensions

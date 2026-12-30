@@ -41,7 +41,7 @@ some-dir/
 └── alkahest-ts/
 ```
 
-Both packages export files from their generated `dist/` directories. From the extension root, build them in dependency order before running the extension checks. For release parity, use the sibling revisions in [release.yml](.github/workflows/release.yml).
+Both packages export files from their generated `dist/` directories. From the extension root, build them in dependency order before running the extension checks. For release parity, use the sibling revisions in [the shared verification action](.github/actions/verify/action.yml).
 
 ```bash
 (cd ../alkahest-ts && npm ci && npm run build) &&
@@ -71,7 +71,18 @@ Both commands check generated artifacts. To repeat the checks without rebuilding
 
 ### Verifying lookup changes
 
-Run `npm run typecheck` and `npm test` with installed dependencies. The release workflow pins actions and sibling revisions, uses lockfiles and runs both checks before packaging. It runs on version tags or manual dispatch. Only a tag push publishes. Pull requests need a local check and human review. The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
+Every pull request runs two read-only [checks](.github/workflows/checks.yml). Gitleaks scans the commits introduced by the PR. The build job runs the same checks as release packaging, with pinned sibling revisions and lockfiles. Reviewers should confirm both jobs passed on the latest commit and obtain human review before merging. These jobs do not publish a release.
+
+With dependencies in place, run the checks locally from the repository root.
+
+```bash
+npm run typecheck && npm test && npm run build && npm run lint:firefox && npm run build:local
+gitleaks git --redact --log-opts="origin/main..HEAD" .
+```
+
+The tracked [pre-commit hook](.githooks/pre-commit) checks staged changes with Gitleaks. If you already use a hook manager, have it invoke `.githooks/pre-commit` alongside your existing checks. Otherwise, with Gitleaks installed, opt in with `git config --local core.hooksPath .githooks`. Git does not activate repository hooks on clone.
+
+The synthetic overlay tests exercise Salesforce metadata and pagination, Account destinations, delayed navigation, diagnostics and identity conflicts. Local Canvas preview has no Salesforce access.
 
 Grading extensions require an existing unrestricted teacher and evidence that the original access expired. The dean needs Canvas permission to read the root account term and its teacher overrides. Missing dates, future offerings, active windows and manual conclusions require review in Canvas. A Case with a linked Account or Contact missing its Canvas ID withholds student actions and combined history.
 
