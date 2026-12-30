@@ -261,3 +261,20 @@ it.each([22, "22", 0, "22bad", "  ", 22.5, Number.MAX_SAFE_INTEGER + 1])("valida
   expect(result.students[0].accountId).toBe(valid ? "001A" : null)
   expect(result.students[0].currentScore).toBe(valid ? 95 : null)
 })
+
+it("keeps the verified enrollment when both rosters arrive in arbitrary order", async () => {
+  const participant = { ParticipantContactId: "003A", Contact: { AccountId: "001A", Canvas_User_ID__c: "8" } }
+  const links = [22, "22"].map(id => ({ ...participant, Canvas_Enrollment_ID__c: id }))
+  const roster = [11, 22, 33].map(id => ({ id, user_id: 8, grades: { current_score: id } }))
+  await fc.assert(fc.asyncProperty(
+    fc.shuffledSubarray(links, { minLength: links.length }),
+    fc.shuffledSubarray(roster, { minLength: roster.length }),
+    async (sfStudents, canvasEnrollments) => {
+      const result = await loadCourseOffering("CO", makeDeps({
+        co: { Canvas_Course_ID__c: "100" }, sfStudents, canvasEnrollments,
+      }))
+      expect(result.students).toHaveLength(1)
+      expect(result.students[0]).toMatchObject({ accountId: "001A", contactId: "003A", currentScore: 22 })
+    },
+  ), { seed: 103, numRuns: 30 })
+})

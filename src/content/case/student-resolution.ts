@@ -1,3 +1,8 @@
+/**
+ * Case student lookup.
+ * Telos: Identify the student whose Canvas history belongs on a case.
+ * Arete: Require consistent evidence before showing history or enabling actions.
+ */
 import { CANVAS_URL, isCanvasAuthError } from "../../constants"
 import { canvasId, distinct, readId, sameRecord, type CanvasUserId } from "../identity"
 import { createDiagLog } from "../sf/resolve"

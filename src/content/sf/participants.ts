@@ -1,3 +1,8 @@
+/**
+ * Course offering participant lookup.
+ * Telos: Link participants to verified Salesforce records.
+ * Arete: Read relationship metadata and check both sides of each Person Account link.
+ */
 import type { FieldInfo, SoqlResult } from "./api"
 import { canvasId, sameRecord } from "../identity"
 
@@ -33,10 +38,14 @@ export async function participants(offering: string, reader: SchemaReader): Prom
     ["CourseOffering", "hed__Course_Offering__c"])
   const contact = reference(fields, ["ParticipantContactId", "hed__Contact__c", "ContactId", "Contact__c"], ["Contact"])
   const enrollment = fields.get("canvas_enrollment_id__c")?.name === "Canvas_Enrollment_ID__c" ? ", Canvas_Enrollment_ID__c" : ""
-  const result = await reader.sfQuery<Record<string, string> & { Canvas_Enrollment_ID__c?: string | number | null }>(
+  const result = await reader.sfQuery<Record<string, unknown> & Pick<Participant, "Canvas_Enrollment_ID__c">>(
     `SELECT ${contact}${enrollment} FROM CourseOfferingParticipant WHERE ${course} = ${quoted(offering)}`)
-  const ids = [...new Set(result.records.map(row => row[contact]).filter(Boolean))]
-  if (ids.length === 0 && result.records.length) throw new Error("Participant contacts unavailable")
+  const links = result.records.map(row => {
+    const id = row[contact]
+    if (typeof id !== "string" || !id) throw new Error("Participant contacts unavailable")
+    return { ParticipantContactId: id, Canvas_Enrollment_ID__c: row.Canvas_Enrollment_ID__c }
+  })
+  const ids = [...new Set(links.map(link => link.ParticipantContactId))]
   const contacts = new Map<string, Participant["Contact"]>()
   for (let i = 0; i < ids.length; i += 100) {
     const batch = ids.slice(i, i + 100)
@@ -65,9 +74,9 @@ export async function participants(offering: string, reader: SchemaReader): Prom
       if (id) contacts.set(id, { ...row, AccountId: verified.has(row.Id) ? row.AccountId : null })
     }
   }
-  if (contacts.size !== ids.length || result.records.some(row => !row[contact])) throw new Error("Incomplete participant list")
-  return result.records.map(row => ({
-    ParticipantContactId: row[contact], Contact: contacts.get(row[contact])!,
-    Canvas_Enrollment_ID__c: row.Canvas_Enrollment_ID__c,
-  }))
+  return links.map(link => {
+    const person = contacts.get(link.ParticipantContactId)
+    if (!person) throw new Error("Incomplete participant list")
+    return { ...link, Contact: person }
+  })
 }

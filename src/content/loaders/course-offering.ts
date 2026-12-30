@@ -1,23 +1,12 @@
 /**
- * load-course-offering.ts — data layer for the CourseOffering page.
- *
- * Telos: give an instructor-facing roster view (grades, activity,
- *   enrollment state) for a Course Offering, joining Canvas's live
- *   gradebook onto Salesforce's enrollment records.
- * Arete: the Canvas ↔ SF join is strictly by Canvas User ID — never
- *   name or email — so an unmatched roster entry surfaces as a loud
- *   per-student diagnostic and a rosterError, not a silent wrong pairing.
- *
- * Fetches SF offering metadata, enrolled students via SOQL, and Canvas
- * roster with grades. Returns a CourseOfferingResult — never throws.
- *
- * Pure async function with injected dependencies for testability.
+ * Course offering roster.
+ * Telos: Join Canvas grades to Salesforce participants by Canvas User ID.
+ * Arete: Withhold ambiguous matches and report incomplete data to the dean.
  */
-
 import { CANVAS_URL, isCanvasAuthError } from "../../constants"
 import { createDiagLog, type DiagLog } from "../sf/resolve"
 import type { Participant } from "../sf/participants"
-import { canvasId, courseIdFor, distinct } from "../identity"
+import { canvasId, courseIdFor, distinct, type CanvasCourseId, type CanvasUserId, type CanvasEnrollmentId } from "../identity"
 import { cleanTermName } from "../sf/utils"
 
 export interface LoadCourseOfferingDeps {
@@ -32,7 +21,7 @@ export interface EnrolledStudent {
   accountId: string | null
   name: string
   email: string | null
-  canvasUserId: string | null
+  canvasUserId: CanvasUserId | null
   /** From Canvas roster */
   currentScore: number | null
   currentGrade: string | null
@@ -43,7 +32,7 @@ export interface EnrolledStudent {
 export interface CourseOfferingResult {
   offeringId: string
   offeringName: string | null
-  canvasCourseId: string | null
+  canvasCourseId: CanvasCourseId | null
   canvasCourseUrl: string | null
   termName: string | null
   instructorName: string | null
@@ -69,6 +58,21 @@ interface CanvasEnrollmentEntry {
   enrollment_state: string
 }
 
+function matchRoster(candidates: Participant[], rows: CanvasEnrollmentEntry[]) {
+  const contact = distinct(candidates.map(row => row.ParticipantContactId))
+  const account = distinct(candidates.map(row => row.Contact.AccountId ?? null))
+  const expected: (CanvasEnrollmentId | null)[] = candidates.map(row => row.Canvas_Enrollment_ID__c)
+    .filter(id => id != null && id !== "")
+    .map(id => canvasId(id, "enrollment"))
+  const matches = expected.length ? rows.filter(row => {
+    const id = canvasId(row.id, "enrollment")
+    return id && expected.includes(id)
+  }) : rows
+  const selected = matches.length === 1 ? matches[0] : null
+  const conflictingContacts = candidates.length > 0 && !contact
+  const conflictingEnrollments = expected.includes(null) || new Set(expected).size > 1 || !selected
+  return { contact, account, selected, conflict: conflictingContacts || conflictingEnrollments }
+}
 
 export async function loadCourseOffering(
   recordId: string,
@@ -125,7 +129,7 @@ export async function loadCourseOffering(
   }
   if (deps.isStale()) return empty
 
-  const byUser = new Map<string, Participant[]>()
+  const byUser = new Map<CanvasUserId, Participant[]>()
   let missing = 0
   for (const row of participants ?? []) {
     const id = canvasId(row.Contact.Canvas_User_ID__c, "user")
@@ -136,7 +140,7 @@ export async function loadCourseOffering(
   }
   if (missing) warnings.push(missing + " Salesforce participants lack a usable Canvas User ID.")
 
-  const roster = new Map<string, CanvasEnrollmentEntry[]>()
+  const roster = new Map<CanvasUserId, CanvasEnrollmentEntry[]>()
   if (canvasCourseId) {
     try {
       const rows = await deps.canvasFetch<CanvasEnrollmentEntry[]>(
@@ -162,17 +166,7 @@ export async function loadCourseOffering(
   let unmatched = 0, ambiguous = 0, unlinked = 0
   for (const [user, rows] of roster) {
     const candidates = byUser.get(user) ?? []
-    const contact = distinct(candidates.map(row => row.ParticipantContactId))
-    const expected = candidates.map(row => row.Canvas_Enrollment_ID__c)
-      .filter(id => id != null && id !== "")
-      .map(id => canvasId(id, "enrollment"))
-    const matches = expected.length ? rows.filter(row => {
-      const id = canvasId(row.id, "enrollment")
-      return id && expected.includes(id)
-    }) : rows
-    const selected = matches.length === 1 ? matches[0] : null
-    const conflict = expected.includes(null) || !selected || (candidates.length > 0 && !contact) || new Set(expected).size > 1
-    const account = distinct(candidates.map(row => row.Contact.AccountId ?? null))
+    const { contact, account, selected, conflict } = matchRoster(candidates, rows)
     if (conflict) {
       ambiguous++
       diagnostics.add("student-ambiguous", "conflicting contacts or enrollments")

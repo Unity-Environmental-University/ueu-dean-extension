@@ -1,3 +1,8 @@
+/**
+ * Canvas and Salesforce identifiers.
+ * Telos: Compare wire values across systems.
+ * Arete: Keep user, course and enrollment IDs distinct and reject conflicting values.
+ */
 /** Wire IDs are strings in Salesforce and usually numbers in Canvas. */
 type Id<K extends string> = string & { readonly domain: K }
 export type CanvasUserId = Id<"user">
