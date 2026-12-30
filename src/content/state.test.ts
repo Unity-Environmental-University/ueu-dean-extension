@@ -135,6 +135,18 @@ describe("applyPatch", () => {
     )
   })
 
+  it("applies explicit resets and leaves unrelated fields alone", () => {
+    state.error = "old"
+    state.loading = true
+    state.loadingStudent = true
+    const patch = { error: null, loading: false, loadingConversations: true }
+    applyPatch(patch)
+    expect(state.error).toBeNull()
+    expect(state.loading).toBe(false)
+    expect(state.loadingStudent).toBe(true)
+    expect(state.loadingConversations).toBe(false)
+  })
+
   it("calls notify on every patch", () => {
     let notified = false
     const listener = () => { notified = true }

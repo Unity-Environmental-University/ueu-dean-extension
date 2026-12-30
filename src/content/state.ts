@@ -1,19 +1,8 @@
 /**
- * state.ts — shared reactive state for the dean's tool.
- *
- * Telos: be the single object the overlay UI reads from and core.ts
- *   writes to, so every feature's data (case, account, offering,
- *   conversations) lives in one place with one notify path instead of
- *   each component owning its own fetch-and-render cycle.
- * Arete: navToken is the sole re-entrancy guard — applyPatch trusts
- *   its caller to have already checked staleness before calling it, so
- *   a stale patch is a caller bug, never something state.ts silently
- *   tolerates by re-checking on its own.
- *
- * Plain object with a listeners Set. Components subscribe via a version signal
- * bumped on state.notify(). No framework store — intentionally simple.
+ * Shared overlay state.
+ * Telos: Notify subscribers after applying each case update.
+ * Arete: Callers check the navigation token before writing asynchronous results.
  */
-
 import type { DiagEntry } from "./sf/resolve"
 import type { CourseOfferingResult } from "./loaders/course-offering"
 import type { AccountCasesResult } from "./loaders/account-cases"
@@ -154,24 +143,23 @@ export function bumpNavToken(): number { return ++navToken }
 export function currentNavToken(): number { return navToken }
 export function stale(token: number): boolean { return token !== navToken }
 
-/** Apply a CasePatch to state. Diagnostics are appended, everything else overwrites. */
+type CaseField = Exclude<keyof CasePatch, "diagnostics">
+
+const caseFields: CaseField[] = [
+  "loading", "loadingCourseOffering", "loadingStudent", "loadingPriorCases",
+  "error", "courseOfferingError", "studentError",
+  "caseData", "canvas", "dishonesty", "gradeAppeal", "instructor",
+  "priorCases", "copRaw", "caseRaw", "contactRaw",
+]
+
 export function applyPatch(patch: CasePatch): void {
+  const target: CasePatch = state
+  function update<Key extends CaseField>(key: Key) {
+    const value = patch[key]
+    if (value !== undefined) target[key] = value
+  }
+
   if (patch.diagnostics) state.diagnostics.push(...patch.diagnostics)
-  if ("loading" in patch) state.loading = patch.loading!
-  if ("loadingCourseOffering" in patch) state.loadingCourseOffering = patch.loadingCourseOffering!
-  if ("loadingStudent" in patch) state.loadingStudent = patch.loadingStudent!
-  if ("loadingPriorCases" in patch) state.loadingPriorCases = patch.loadingPriorCases!
-  if ("error" in patch) state.error = patch.error!
-  if ("courseOfferingError" in patch) state.courseOfferingError = patch.courseOfferingError!
-  if ("studentError" in patch) state.studentError = patch.studentError!
-  if ("caseData" in patch) state.caseData = patch.caseData!
-  if ("canvas" in patch) state.canvas = patch.canvas!
-  if ("dishonesty" in patch) state.dishonesty = patch.dishonesty!
-  if ("gradeAppeal" in patch) state.gradeAppeal = patch.gradeAppeal!
-  if ("instructor" in patch) state.instructor = patch.instructor!
-  if ("priorCases" in patch) state.priorCases = patch.priorCases!
-  if ("copRaw" in patch) state.copRaw = patch.copRaw!
-  if ("caseRaw" in patch) state.caseRaw = patch.caseRaw!
-  if ("contactRaw" in patch) state.contactRaw = patch.contactRaw!
+  caseFields.forEach(update)
   state.notify()
 }

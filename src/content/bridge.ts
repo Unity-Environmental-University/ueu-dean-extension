@@ -50,7 +50,6 @@ async function request<T>(action: keyof typeof responses, extra?: Record<string,
     }, 3000)
   })
 }
-export { inject as injectBridge }
 
 function inject(): Promise<void> {
   return new Promise((resolve) => {
@@ -76,6 +75,8 @@ function inject(): Promise<void> {
 async function ensureBridge() {
   if (!bridgeReady) await inject()
 }
+
+export { inject as injectBridge }
 
 export function captureLabels(): Promise<string[]> {
   return request<string[]>("capture-labels")
