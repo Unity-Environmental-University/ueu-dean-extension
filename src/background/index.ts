@@ -8,6 +8,7 @@
  */
 
 import browser from "webextension-polyfill"
+import { grading, hasCanvasTab } from "./grading"
 import { observe, query } from "./rhizome"
 
 browser.runtime.onInstalled.addListener(() => {
@@ -58,7 +59,7 @@ async function sfApiFetch(sfHost: string, path: string): Promise<unknown> {
   return res.json()
 }
 
-import { CANVAS_HOST } from "../constants"
+import { CANVAS_HOST, CANVAS_URL } from "../constants"
 
 async function canvasApiFetch(path: string, options: { method?: string; body?: unknown } = {}): Promise<unknown> {
   const cookie = await browser.cookies.get({
@@ -88,6 +89,18 @@ async function canvasApiFetch(path: string, options: { method?: string; body?: u
 }
 
 browser.runtime.onMessage.addListener((message, _sender) => {
+  if (message.type === "grading-tab") return hasCanvasTab()
+  if (message.type === "grading-access") {
+    const url = new URL(_sender.tab?.url || "about:blank")
+    const settings = url.origin === CANVAS_URL &&
+      Number(url.pathname.match(/^\/courses\/(\d+)\/(?:settings|details)\/?$/)?.[1]) === message.input?.course
+    const offering = url.protocol === "https:" && /\.(salesforce|force)\.com$/.test(url.hostname) &&
+      /^\/lightning\/r\/(CourseOffering|hed__Course_Offering__c)\/[a-zA-Z0-9]+\/view\/?$/.test(url.pathname)
+    if (!settings && !offering) return Promise.resolve({ error: "Reopen the course and try again." })
+    return grading(message.input).catch((e: unknown) => ({
+      error: e instanceof Error ? e.message : "Canvas unavailable.",
+    }))
+  }
   if (message.type === "sf-api") {
     const { sfHost, path } = message as { sfHost: string; path: string }
     return sfApiFetch(sfHost, path)

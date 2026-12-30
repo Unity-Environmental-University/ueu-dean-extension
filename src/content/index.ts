@@ -17,6 +17,9 @@
 import { startWatching } from "./core"
 import { mountOverlay } from "./overlay"
 
+import { CANVAS_URL } from "../constants"
+import { watchCourseSettings } from "./course-settings"
+
 let mounted = false
 
 function tryMount() {
@@ -46,14 +49,18 @@ function tryMount() {
   retryIfNeeded()
 }
 
-tryMount()
+if (location.origin === CANVAS_URL) {
+  watchCourseSettings()
+} else {
+  tryMount()
 
-// Salesforce is a SPA — re-check if we haven't mounted yet
-const observer = new MutationObserver(() => {
-  if (!mounted) tryMount()
-})
+  // Salesforce is a SPA — re-check if we haven't mounted yet
+  const observer = new MutationObserver(() => {
+    if (!mounted) tryMount()
+  })
 
-observer.observe(document.documentElement, {
-  childList: true,
-  subtree: true,
-})
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  })
+}

@@ -5,6 +5,7 @@
  * current scores, grades, and last activity dates.
  */
 
+import { GradingAccess } from "./GradingAccess"
 import { createSignal, Show, For } from "solid-js"
 import type { EnrolledStudent } from "../content/loaders/course-offering"
 import { scoreColor, formatScore, formatLda } from "./format"
@@ -117,6 +118,8 @@ export function CourseOfferingView() {
                 </a>
               </Show>
             </div>
+
+            <Show keyed when={Number(d().canvasCourseId)}>{course => <GradingAccess course={course} />}</Show>
 
             <Show when={d().error === "canvas-session-required"}>
               <div class="ueu-canvas-session-prompt">
