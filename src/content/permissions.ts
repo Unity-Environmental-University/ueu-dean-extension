@@ -1,18 +1,8 @@
 /**
- * Permission gates — user must explicitly consent before we touch the Salesforce API.
- *
- * Telos: keep Salesforce API access opt-in and revocable, so the extension
- *   never touches student data on a page until the user has explicitly
- *   agreed — consent lives in storage, not in a session flag that
- *   resets on reload.
- * Arete: revokeAll() removes the whole permissions record rather than
- *   flipping a flag to false, so a revoked user reverts to the same
- *   un-consented default a first-time install would see.
- *
- * Stored in extension storage so it persists across sessions.
- * Can be revoked from the overlay at any time.
+ * Extension permissions and preferences.
+ * Telos: Persist Salesforce consent across browser sessions.
+ * Arete: Revocation removes the stored permission record.
  */
-
 import browser from "webextension-polyfill"
 
 const STORAGE_KEY = "ueu_permissions"

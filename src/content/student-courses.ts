@@ -1,17 +1,8 @@
 /**
- * Student courses — transforms Canvas API responses into term-grouped course views.
- *
- * Telos: turn a flat Canvas course list into the term-grouped,
- *   most-recent-first shape the Account view renders, with a per-term
- *   snapshot score an advisor can read at a glance.
- * Arete: termAverage is equal-weighted by design, not credit-weighted —
- *   it answers "how is this student doing right now across what
- *   they're taking," not a GPA proxy; every function stays pure so the
- *   transform is trivially testable against fixture data.
- *
- * Pure data layer. No side effects, no API calls, no DOM.
+ * Account course summaries.
+ * Telos: Group Canvas courses by term for the Account view.
+ * Arete: Keep term snapshots independent of network requests and rendering.
  */
-
 export interface CanvasTerm {
   id: number
   name: string
@@ -140,18 +131,7 @@ export function overallLda(termGroups: TermGroup[]): string | null {
 }
 
 
-/**
- * Compute a term snapshot — the average of non-null current scores across
- * the term's courses. Used by AccountView to give the advisor a per-term
- * "how is this term going" number at a glance.
- *
- * Deliberately NOT credit-weighted: the use case is the snapshot, not a
- * GPA proxy. Equal weighting answers "is this student averaging X% across
- * what they're taking right now," which is what the advisor wants to see
- * before they decide whether to dig deeper. (Credit data isn't carried on
- * TermGroup either; adding credit-weighting would require a different
- * data source.)
- */
+/** Each available score counts equally. This snapshot does not account for course credits. */
 export function termAverage(term: TermGroup): number | null {
   const scores = term.courses
     .map(c => c.currentScore)

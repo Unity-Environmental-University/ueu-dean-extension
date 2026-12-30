@@ -1,19 +1,8 @@
 /**
- * Salesforce REST service client — routes calls through the background script.
- *
- * Telos: give content-script code a same-shaped async API (getRecord,
- *   sfQuery, describeObject, fieldByLabel) for talking to Salesforce,
- *   while the actual cross-origin fetch and cookie auth happen in the
- *   background script where they're permitted to.
- * Arete: fieldByLabel never guesses — an unmatched label returns null,
- *   not a best-effort nearest field, so callers can distinguish "field
- *   doesn't exist" from "field exists but was misspelled here."
- *
- * The API lives on *.my.salesforce.com while Lightning UI is on
- * *.lightning.force.com. The background script handles the cross-origin
- * fetch and cookie-based auth.
+ * Salesforce REST client.
+ * Telos: Read records and field metadata from Lightning pages.
+ * Arete: Delegate cross-origin requests and session handling to the background worker.
  */
-
 import browser from "webextension-polyfill"
 
 function getSfHost(): string {

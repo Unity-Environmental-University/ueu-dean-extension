@@ -1,18 +1,5 @@
 // @vitest-environment node
-/**
- * Tests for loadCase — the main orchestrator.
- *
- * loadCase ties together: Case record → COP → CourseOffering → Canvas course
- * → student resolution → instructor → prior cases.
- *
- * Each test wires up mock records to exercise a specific path through the
- * orchestrator. The key things we verify:
- * 1. Correct patches arrive for each path (dishonesty, grade appeal, fallback)
- * 2. Stale checks work at each async boundary
- * 3. resolveCanvasAndStudent isn't called twice when dishonesty already resolved it
- * 4. Prior cases fire as a tail call when contactId is available
- */
-
+/** Exercise case lookup paths with synthetic records and interrupt them at navigation boundaries. */
 import { describe, it, expect } from "vitest"
 import fc from "fast-check"
 import { loadCase } from "./load"

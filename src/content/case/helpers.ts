@@ -1,17 +1,9 @@
 /**
- * case-helpers.ts — pure utility functions for case loading.
- *
- * Telos: house the small reusable pieces the case-loading pipeline
- *   needs — SOQL query building, record→case mapping, incident-type
- *   classification, exact email matching — so the loaders themselves
- *   stay focused on orchestration, not field mechanics.
- * Arete: every function in this file is pure (input → output, no I/O,
- *   no state). The "easy to test in isolation" claim is literal: tests
- *   here construct values directly, never need dep injection.
- *
- * No dependencies, no side effects. Easy to test in isolation.
+ * Case queries and field mapping.
+ * Telos: Keep Salesforce query construction and classification consistent across loaders.
+ * Arete: Keep these transformations independent of network access and overlay state.
  */
-
+import { isId } from "../../values"
 import { cleanTermName } from "../sf/utils"
 import type { PriorCase } from "./types"
 
@@ -76,18 +68,19 @@ export function classifyIncident(raw: string | null): string {
   return "other"
 }
 
-/** Find a strictly-exact email match in a Canvas user search result.
- *  Matches only when `email` or `login_id` equals the target (case-insensitive).
- *  Does NOT fall back to "the only result" — that's a separate, opt-in helper. */
+/** Duplicate rows are acceptable only when all exact matches identify the same Canvas user. */
 export function findExactEmailMatch(
   users: Array<{ id: number; name: string; email?: string; login_id?: string }>,
   email: string,
 ): { id: number; name: string } | null {
+  if (!email) return null
   const lower = email.toLowerCase()
   const matches = users.filter(u =>
     u.email?.toLowerCase() === lower || u.login_id?.toLowerCase() === lower
   )
-  return lower && new Set(matches.map(u => u.id)).size === 1 && Number.isSafeInteger(matches[0].id) && matches[0].id > 0 ? matches[0] : null
+  const [first] = matches
+  if (!first || !isId(first.id)) return null
+  return matches.every(user => user.id === first.id) ? first : null
 }
 
 /** Extract a course code like "BIO101 - 01" from a course offering name */

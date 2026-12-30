@@ -1,12 +1,4 @@
 import { diagnostic } from "./diagnostic"
-/**
- * CaseView — the full case page view.
- *
- * Composes: CaseHeader, HistoryDrawer, DishonestySummary, GradeAppealSummary,
- * CanvasSection, InstructorCard.
- * All data comes from Salesforce API — no DOM scraping.
- */
-
 import { createSignal, Show } from "solid-js"
 import browser from "webextension-polyfill"
 import { getSettings } from "../content/permissions"

@@ -1,16 +1,8 @@
 /**
- * Content script — injected into Salesforce pages.
- *
- * Telos: be the single entrypoint the manifest loads on every SF page;
- *   bring up the navigation watcher (core.ts) and mount the overlay UI
- *   once the DOM is ready. Everything else flows from here.
- * Arete: tryMount is idempotent — multiple readiness signals can fire
- *   it without producing duplicate UI. The route watcher owns subsequent reloads.
- *
- * Watches URL for record page navigation, fetches data via Salesforce API,
- * and mounts the overlay UI.
+ * Content script entry point.
+ * Telos: Start the course settings action on Canvas or the record overlay on Salesforce.
+ * Arete: Mount the Salesforce overlay once, even when the document body appears late.
  */
-
 import { startWatching } from "./core"
 import { mountOverlay } from "./overlay"
 

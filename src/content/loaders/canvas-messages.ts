@@ -1,20 +1,8 @@
 /**
- * load-canvas-messages.ts — Canvas conversations loader.
- *
- * Telos: surface the Canvas conversation thread between a student and
- *   (optionally) a specific instructor, masquerading as the student so
- *   a dean reviewing a case can read the actual exchange without
- *   leaving the case page.
- * Arete: a 401/403 is reported as "no-permission" — a distinct,
- *   actionable signal — rather than folded into the generic error
- *   string; a per-conversation detail fetch failure degrades to the
- *   list-level summary instead of dropping the conversation entirely.
- *
- * Probes masquerade permission and fetches conversations between
- * a student and an optional instructor (or the student's full inbox).
- * Pure async with injected deps — never touches state directly.
+ * Canvas conversations viewed as the student.
+ * Telos: Show the inbox or messages with a specific instructor.
+ * Arete: Request details without marking messages read and retain the summary if details fail.
  */
-
 export interface CanvasConversationMessage {
   id: number
   created_at: string

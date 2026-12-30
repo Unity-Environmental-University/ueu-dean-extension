@@ -1,18 +1,8 @@
 /**
- * Field resolution — the hands of the extension.
- *
- * Telos: give every loader one shared way to pull a value off an
- *   unpredictable SF record — by describe-verified label first, by
- *   guessed field-name variants second — while recording exactly which
- *   path found it, so observer.ts can learn which variant is live.
- * Arete: a miss is logged with the same structure as a hit (field-miss
- *   / field-unknown / pick-miss), never silently swallowed — the
- *   DiagLog is a complete account of what was tried, not just what worked.
- *
- * Touches SF records and feels for field names. Returns structured results
- * so consumers (core UI, observer) can each use what they need.
+ * Salesforce field lookup.
+ * Telos: Resolve labels through metadata before trying alternate field names.
+ * Arete: Record hits and misses so diagnostics can distinguish lookup paths.
  */
-
 export interface FieldHit {
   type: "field-hit"
   label: string

@@ -120,16 +120,6 @@ function normalizeStatus(raw: string | null): DishonestyCaseRecord["status"] {
   return "open"
 }
 
-/**
- * Parse the current Salesforce page into an anonymized DishonestyCaseRecord.
- *
- * Returns:
- *   DishonestyCaseRecord — if this is a dishonesty case page
- *   null — if it's a case page but not a dishonesty case
- *   undefined — if the page can't be parsed as a case at all
- *
- * PII (student name) is hashed here and never leaves this function.
- */
 /** Scroll through the page to trigger lazy-loaded sections, then scroll back. */
 async function ensureFullyLoaded(): Promise<void> {
   const step = window.innerHeight
@@ -142,6 +132,7 @@ async function ensureFullyLoaded(): Promise<void> {
   await new Promise(r => setTimeout(r, 300))
 }
 
+/** A recognized student case without dishonesty indicators returns null. Insufficient context returns undefined. */
 export async function parsePage(): Promise<DishonestyCaseRecord | null | undefined> {
   const recordId = getRecordIdFromUrl()
   if (!recordId) return undefined

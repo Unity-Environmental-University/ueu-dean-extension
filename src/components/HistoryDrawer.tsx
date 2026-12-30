@@ -1,14 +1,5 @@
+/** The toggle and panel share drawer state because they render in different parts of the overlay. */
 import { caseTypeSuffix } from "./format"
-/**
- * HistoryDrawer — prior cases list with subtype + status filter chips.
- *
- * Split into two parts:
- *   HistoryToggle — inline button (renders inside CaseView)
- *   HistoryPanel  — drawer content (rendered by Overlay as a flex sibling)
- *
- * They share state via signals created in CaseView and threaded through props.
- */
-
 import { createSignal, createMemo, Show, For, type Accessor, type Setter } from "solid-js"
 import type { useStore } from "./useStore"
 import type { PriorCase } from "../content/case/types"

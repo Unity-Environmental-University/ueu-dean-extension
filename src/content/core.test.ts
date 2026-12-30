@@ -1,27 +1,5 @@
 // @vitest-environment jsdom
-/**
- * Tests for core.ts — the navigation dispatch heart of the extension.
- *
- * This file had zero test coverage before this change, despite being the
- * one place a wrong-student symptom (state.page mismatched with
- * state.caseData) would actually surface: it owns the "which record am I
- * on, did I already load it" decision that every loader depends on.
- *
- * Written as part of investigating a wrong-student-loads bug reported by a
- * single user, sticky to their machine, with no clean repro (FERPA blocks a
- * real one). These tests use only synthetic record IDs and data — no real
- * case/student data. They pin down two things:
- *
- * 1. The skip-reload guard in doNavigateInner correctly treats different
- *    record types as different pages, even when (hypothetically) recordId
- *    matched — Salesforce IDs are unique per org today, so this can't fire on real
- *    data, but the guard's own job is "is this the same page," and it
- *    should not silently trust half of that question.
- * 2. Navigating fast between two distinct records ends with state
- *    reflecting the last record's own data, never a mix of two records'
- *    data (the shape a wrong-student bug would take under a state-race).
- */
-
+/** Synthetic navigation races cover record type changes and late responses from the previous page. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 // ── Mocks ─────────────────────────────────────────────────────────────────

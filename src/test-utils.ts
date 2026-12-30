@@ -1,12 +1,3 @@
-/**
- * test-utils.ts — shared test infrastructure for the dean extension.
- *
- * Provides:
- * - makeTestCaseDeps(): factory for LoadCaseDeps with sensible defaults
- * - makeTestAccountCasesDeps(): factory for LoadAccountCasesDeps
- * - Common fast-check arbitraries for case records
- */
-
 import { vi } from "vitest"
 import type { LoadCaseDeps, CasePatch } from "./content/case/types"
 import type { LoadAccountCasesDeps } from "./content/loaders/account-cases"
@@ -16,13 +7,7 @@ import fc from "fast-check"
 
 // ── Polyfill mock setup ──────────────────────────────────────────────────────
 
-/**
- * Call this at the top of any test file that imports components or modules
- * that transitively import webextension-polyfill. Must be called before
- * vi.mock() hoisting — use as:
- *
- *   vi.mock("webextension-polyfill", () => mockWebExtPolyfill())
- */
+/** Use as the factory for vi.mock("webextension-polyfill", ...). */
 export function mockWebExtPolyfill() {
   return {
     default: {

@@ -1,22 +1,9 @@
-import { sameRecord } from "../identity"
 /**
- * load-case.ts — orchestrator for case page loading.
- *
- * Telos: drive the full case pipeline (COP → course → student →
- *   instructor) to completion, patching state incrementally so the
- *   overlay UI can render partial results as each resolution step
- *   lands rather than waiting on the whole chain.
- * Arete: every await is gated on deps.isStale() before it writes —
- *   a superseded navigation must never let a slower resolution step
- *   overwrite a newer page's state. Two calls (resolveInstructor,
- *   loadPriorCases) are deliberately unawaited fire-and-forget; each
- *   carries an inline note on why that's currently safe.
- *
- * Ties together the resolution pipeline: COP → course → student → instructor.
- * Types in case-types.ts, helpers in case-helpers.ts,
- * resolution in case-student-resolution.ts and case-course-and-instructor.ts.
+ * Case loading.
+ * Telos: Show case details as related records become available.
+ * Arete: Check navigation before continuing and route updates through the page’s guarded callback.
  */
-
+import { sameRecord } from "../identity"
 import { makeFieldAccessor, createDiagLog } from "../sf/resolve"
 import { classifyIncident, buildCaseListQuery, mapCaseRecord, type CaseListRecord } from "./helpers"
 import { resolveCanvasAndStudent, resolveInstructor } from "./course-and-instructor"
