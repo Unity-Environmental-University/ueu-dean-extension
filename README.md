@@ -10,7 +10,7 @@ When you're on a case, the student's Canvas grades are three tabs away. This get
 
 ## For staff
 
-Download the latest release zip, unzip it, and follow the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html) to load it into Chrome.
+Download `ueu-dean-tools-chrome.zip` from the [latest release](https://github.com/Unity-Environmental-University/ueu-dean-extension/releases/latest), unzip it, and follow the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html) to load it into Chrome.
 
 Firefox artifacts now ship as beta (temporary-load only, until a signed AMO build exists) — see the Firefox section of the [install guide](https://unity-environmental-university.github.io/ueu-dean-extension/install.html#firefox).
 
@@ -19,7 +19,7 @@ Firefox artifacts now ship as beta (temporary-load only, until a signed AMO buil
 ```bash
 npm install
 npm run dev       # development build with watch
-npm run build     # production build → dist/chrome/
+npm run build     # production builds → dist/chrome/ and dist/firefox/
 ```
 
 ### Building from a fresh clone
@@ -37,9 +37,18 @@ Without the siblings present, `npm run build` fails with a Rollup "failed to res
 
 Load the `dist/chrome/` folder as an unpacked extension in `chrome://extensions` with Developer mode on.
 
-Releases are tagged on `main`. To cut a new release, tag and push:
+### Publishing a release
+
+Update the version in `manifest.json`, the changelog, and any version labels in the guides. Run `npm test`, merge the release PR, and start from a clean, up-to-date `main`.
 
 ```bash
-git tag -a v0.X.0 -m "Release notes"
-git push origin v0.X.0
+git switch main
+git pull --ff-only
+tag="v$(node -p "require('./manifest.json').version")"
+git tag -a "$tag" -m "Release $tag"
+git push origin "refs/tags/$tag"
 ```
+
+The [Build & Release workflow](https://github.com/Unity-Environmental-University/ueu-dean-extension/actions/workflows/release.yml) runs on tags matching `v*`. It builds both browsers and creates a GitHub Release with generated notes, `ueu-dean-tools-chrome.zip`, and `ueu-dean-tools-firefox.zip`. Verify both downloads and their manifest versions.
+
+For a build without publishing, run `gh workflow run release.yml --ref main` and download the `extension-builds` artifact from the run.

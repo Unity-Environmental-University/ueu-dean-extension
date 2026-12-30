@@ -243,8 +243,8 @@ footer {
     <div class="step-number">01</div>
     <div class="step-body">
       <h2>Download Dean Tools</h2>
-      <p>Go to the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a>. You'll see a list of versions. Under the top one (the newest), look for the <strong>.zip</strong> file and click it to download.</p>
-      <div class="warn">There will also be files labelled "Source code" — ignore those. You want the <strong>.zip</strong> file above them.</div>
+      <p>Open the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases/latest">latest release</a>. Under <strong>Assets</strong>, download <strong>ueu-dean-tools-chrome.zip</strong>.</p>
+      <p class="note">Skip the Firefox download and both source code files.</p>
       <div class="step-visual">
         <svg viewBox="0 0 580 150" xmlns="http://www.w3.org/2000/svg">
           <rect width="580" height="150" fill="#f6f8fa"/>
@@ -253,12 +253,12 @@ footer {
           <!-- Tag -->
           <circle cx="52" cy="36" r="10" fill="#1B7A68" opacity="0.12"/>
           <text x="52" y="40" text-anchor="middle" font-size="11" fill="#1B7A68" font-weight="700">v</text>
-          <text x="72" y="40" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1B7A68">v0.4.6</text>
+          <text x="72" y="40" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1B7A68">v0.4.7</text>
           <rect x="118" y="28" width="44" height="18" rx="9" fill="#1B7A68" opacity="0.1"/>
           <text x="140" y="40" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#1B7A68">Latest</text>
           <!-- The right zip -->
           <rect x="46" y="58" width="240" height="28" rx="4" fill="white" stroke="#1B7A68" stroke-width="1.5"/>
-          <text x="62" y="76" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#24292f">dean-tools-v0.4.6.zip</text>
+          <text x="62" y="76" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#24292f">ueu-dean-tools-chrome.zip</text>
           <!-- Callout -->
           <text x="300" y="76" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#1B7A68">&larr; this one</text>
           <!-- Wrong ones (faded) -->
@@ -276,7 +276,7 @@ footer {
     <div class="step-number">02</div>
     <div class="step-body">
       <h2>Put it on your Desktop</h2>
-      <p>Find the downloaded zip file (probably in your Downloads folder). Double-click it to unzip it. You'll get a folder called <strong>Dean Tools</strong>.</p>
+      <p>Unzip the download into a folder. Find the folder that directly contains <span class="path">manifest.json</span> and rename it <strong>Dean Tools</strong>.</p>
       <p><strong>Drag that folder to your Desktop.</strong></p>
       <div class="warn">Chrome needs this folder to stay where it is. If you delete it or move it later, the extension will stop working. Your Desktop is a good spot because you won't accidentally lose it.</div>
       <div class="step-visual">
@@ -374,7 +374,7 @@ footer {
           <!-- Extension info -->
           <text x="104" y="44" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#202124">UEU Dean Tools</text>
           <text x="104" y="62" font-family="system-ui, sans-serif" font-size="11" fill="#5f6368">Convenience tools for Unity Environmental University deans</text>
-          <text x="104" y="76" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.6</text>
+          <text x="104" y="76" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.7</text>
           <!-- Toggle (enabled) -->
           <rect x="484" y="39" width="40" height="22" rx="11" fill="#1B7A68"/>
           <circle cx="513" cy="50" r="8" fill="white"/>
@@ -426,16 +426,16 @@ footer {
     <div class="step-number">01</div>
     <div class="step-body">
       <h2>Download the new version</h2>
-      <p>Go to the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a> and download the <strong>.zip</strong> file from the newest release, just like the first time.</p>
+      <p>Open the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases/latest">latest release</a>. Under <strong>Assets</strong>, download <strong>ueu-dean-tools-chrome.zip</strong>.</p>
     </div>
   </div>
 
   <div class="step">
     <div class="step-number">02</div>
     <div class="step-body">
-      <h2>Delete the old Dean Tools folder</h2>
-      <p>Find the <strong>Dean Tools</strong> folder on your Desktop (where you put it during install). <strong>Delete the whole folder</strong> — just drag it to the trash.</p>
-      <p class="note">If you installed an earlier version, the folder might be called something different (like <strong>ueu-dean-extension</strong> or <strong>chrome</strong>). Delete whatever folder Chrome was loading — you can check the path at <span class="path">chrome://extensions</span>.</p>
+      <h2>Back up your current extension</h2>
+      <p>Unzip the download into a new folder. Check that <span class="path">manifest.json</span> is directly inside it. Rename your current extension folder to keep a backup.</p>
+      <p class="note">Keep the backup until you have verified the update.</p>
       <div class="warn">
         <strong>Can't find it?</strong> Go to <span class="path">chrome://extensions</span>, find Dean Tools in the list, and look for the file path underneath the name. That tells you where Chrome is loading it from.
       </div>
@@ -445,8 +445,8 @@ footer {
   <div class="step">
     <div class="step-number">03</div>
     <div class="step-body">
-      <h2>Unzip the new one in the same spot</h2>
-      <p>Double-click the zip you just downloaded. It'll create a new <strong>Dean Tools</strong> folder. Drag it to your <strong>Desktop</strong> — right where the old one was.</p>
+      <h2>Put the new folder in place</h2>
+      <p>Give the new folder the exact name and location the old one had. For example, if Chrome used <strong>Dean Tools</strong> on your Desktop, put the new <strong>Dean Tools</strong> folder there.</p>
       <p class="reassure">Same name, same place. Chrome will find it.</p>
       <div class="step-visual">
         <svg viewBox="0 0 580 110" xmlns="http://www.w3.org/2000/svg">
@@ -492,7 +492,7 @@ footer {
           <text x="58" y="46" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="white">U</text>
           <!-- Name -->
           <text x="88" y="40" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#202124">UEU Dean Tools</text>
-          <text x="88" y="54" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.6</text>
+          <text x="88" y="54" font-family="system-ui, sans-serif" font-size="10" fill="#8b949e">v0.4.7</text>
           <!-- Reload button -->
           <circle cx="480" cy="40" r="16" fill="white" stroke="#1B7A68" stroke-width="2"/>
           <path d="M474 40 a8 8 0 1 1 2 6" stroke="#1B7A68" stroke-width="2" fill="none" stroke-linecap="round"/>
@@ -557,7 +557,7 @@ footer {
     <div class="step-number">&mdash;</div>
     <div class="step-body">
       <h2>Temporary load (lasts until you close Firefox)</h2>
-      <p>Download the <strong>Firefox</strong> zip from the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a> (it's the one named <span class="path">dean-tools-firefox-v0.4.6.zip</span>) and unzip it.</p>
+      <p>Download the <strong>Firefox</strong> zip from the <a href="https://github.com/Unity-Environmental-University/ueu-dean-extension/releases" target="_blank">releases page</a> (it's the one named <span class="path">ueu-dean-tools-firefox.zip</span>) and unzip it.</p>
       <p>In Firefox, go to <span class="path">about:debugging#/runtime/this-firefox</span>, click <strong>Load Temporary Add-on</strong>, and select the <span class="path">manifest.json</span> file inside the unzipped folder.</p>
       <div class="warn">This only lasts until Firefox restarts. There's no way around that without a signed build — it's a Firefox limitation, not a bug in Dean Tools. Reload it the same way each time you restart Firefox.</div>
     </div>
